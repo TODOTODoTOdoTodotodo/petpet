@@ -39,9 +39,11 @@ final class OverlayStage: PetStage {
         lastDrawings = scene.pets.count
         let sparks = effects.sparks
         // 레이어드 창은 투명 픽셀의 클릭을 넘기므로, 다리 사이처럼 빈 곳도 잡히게 잡기 영역을 칠함 (맥 무대와 같은 판정)
-        let grabAreas = pets.filter(\.isTangible).map(\.grabRect).filter { !$0.isNull } + items.filter(\.isResting).map(\.hitRect)
-            + notes.filter { !$0.isFlying }.map(\.hitRect)
-            + (boss.flatMap { $0.takesClicks && $0.isAlive ? [$0.bodyRect] : nil } ?? [])
+        // 한 식으로 이으면 타입 검사가 너무 오래 걸려 나눠 모음
+        var grabAreas: [CGRect] = pets.filter(\.isTangible).map(\.grabRect).filter { !$0.isNull }
+        grabAreas += items.filter(\.isResting).map(\.hitRect)
+        grabAreas += notes.filter { !$0.isFlying }.map(\.hitRect)
+        if let boss, boss.takesClicks, boss.isAlive { grabAreas.append(boss.bodyRect) }
         for (area, overlay) in screens {
             var layers = Layers(stage: self, origin: overlay.origin, bounds: overlay.canvas.bounds)
             layers.sparks(sparks.filter { !$0.front })
@@ -163,10 +165,13 @@ final class OverlayStage: PetStage {
 
         /// 두 줄 체력바: 바탕, 따라 줄어드는 흰 띠, 바로 줄어드는 빨간 바
         mutating func healthBar(_ bar: HealthBarDrawing) {
-            let layers = [(bar.rect, HealthBarDrawing.backColor, 0.85), (bar.fill(bar.trailing), HealthBarDrawing.trailColor, 1.0),
-                          (bar.fill(bar.health), HealthBarDrawing.healthColor, 1.0)]
-            for (rect, rgb, alpha) in layers where rect.width > 0 {
-                add(OverlaySprite(image: stage.art.block(rgb: rgb), box: box(rect), alpha: bar.alpha * CGFloat(alpha)), as: "healthBar")
+            let layers: [(rect: CGRect, rgb: UInt32, alpha: CGFloat)] = [
+                (bar.rect, HealthBarDrawing.backColor, 0.85),
+                (bar.fill(bar.trailing), HealthBarDrawing.trailColor, 1),
+                (bar.fill(bar.health), HealthBarDrawing.healthColor, 1),
+            ]
+            for layer in layers where layer.rect.width > 0 {
+                add(OverlaySprite(image: stage.art.block(rgb: layer.rgb), box: box(layer.rect), alpha: bar.alpha * layer.alpha), as: "healthBar")
             }
         }
 
