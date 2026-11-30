@@ -608,7 +608,7 @@
 - **클릭으로 거들기**: 메뉴 **Raid ▸ Help With Clicks / 클릭으로 거들기**(기본 꺼짐). 켜면 살아 있는 몬스터 몸 위에서 마우스를 받고(`RaidBoss.takesClicks`, `PetRoster.hasItem(at:)`), 누를 때마다 피해 2. 그동안 몬스터 뒤의 창은 누를 수 없음.
 - **그림**: Ninja Adventure(CC0)의 `Actor/Boss/DemonCyclop`(50×50 칸, 대기 5·걷기 6·맞음 3). `Assets/Bosses/DemonCyclop.import.json` → `Assets/Bosses/DemonCyclop`(맞음은 `swing_attack` 칸). 펫 캐릭터 목록(`Assets/Skins`)에 들지 않음. `SkinFolder.bosses(besides:)`로 읽고, 맥은 `Assets` 통째로, 윈도우 zip은 `Assets/Bosses`를 따로 담음. `verify.sh`가 가져오기 설정과 일치를 확인.
 - 검사: `RaidChecks`(두 줄 체력·소환 크기와 상한·들어오는 쪽·통화 중·알림 든 펫 제외·토벌과 🎉·드문 물건·쿵·제한 시간·통화로 물러남·클릭 켜기/끄기·무기 명중·그림과 체력바).
-- 남은 것: 일정 알림 때 몬스터(이슈 #6 3단계, 기본 꺼짐, 맥만).
+- **일정 알림 때 몬스터** (이슈 #6 3단계): 메뉴 **Raid ▸ Monster At Schedule Alerts / 일정 알림 때 몬스터**(기본 꺼짐). 일정 말풍선이 있는 플랫폼(`AppMenuHost.supportsSchedules`, 맥)에서만 보임. `ScheduleAnnouncer`가 알림에 때(`ScheduleNotice.occasion`: 10분 전 `soon`·시작 `now`·할 일 `todo`)를 붙이고, `PetRoster.announce` → `RaidCoordinator.heard`가 `soon`일 때만 소환(로그 `📅 schedule alert summons a monster`). 레이드는 90초라 일정 시작 전에 끝남. 시작·할 일·AI ✋·다시 띄운 알림은 부르지 않음. 알림 말풍선은 평소처럼 다른 펫이 전하고, 알림을 든 펫은 레이드에 끼지 않음. 통화 중이면 소환되지 않음.
 
 ## 7. 스킨
 - 스킨은 `PetSkin<Frame>`: 프레임 목록·애니메이션 선택은 공통 코드, 그림 형식(`Frame`)과 PNG 읽기는 플랫폼이 정한다. 맥은 `MacSkin = PetSkin<SKTexture>`, `MacSpriteLoader`가 텍스처와 RGBA 픽셀(`SpritePixels`, 위쪽 줄부터)을 넘긴다.

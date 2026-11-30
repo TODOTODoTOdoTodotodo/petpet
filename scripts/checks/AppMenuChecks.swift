@@ -73,6 +73,12 @@ enum AppMenuChecks {
         menu.perform(.summonMonster)
         roster.step(dt: Sim.dt, in: world, cursor: nil)
         check.expect(roster.raid.boss != nil, "레이드 ▸ 몬스터 소환")
+        let hiddenOnWindows = menu.nodes().find(MenuText.monsterOnSchedules.text(in: .english)) == nil
+        host.schedules = true
+        let shownOnMac = menu.nodes().find(MenuText.monsterOnSchedules.text(in: .english))?.checked == false
+        menu.perform(.toggle(.monsterOnSchedules))
+        check.expect(hiddenOnWindows && shownOnMac && settings.monsterOnSchedules && roster.raid.summonsOnSchedules,
+                     "레이드 ▸ 일정 알림 때 몬스터: 일정 말풍선이 있을 때만 보이고, 기본 꺼짐, 켜면 적용")
         menu.perform(.scale(2.0))
         check.expect(settings.scale == 2.0 && roster.residents.allSatisfy { $0.scale == 2.0 }, "크기 바꾸면 펫도 바뀜")
         menu.perform(.chase(PointerChase.key))
@@ -158,10 +164,13 @@ final class ScriptedDialogs: MenuDialogs {
 final class ScriptedMenuHost: AppMenuHost {
     var usageSummary: String?
     var denied = false
+    /// 일정 말풍선이 있는 플랫폼인지 (맥처럼)
+    var schedules = false
     private(set) var changes: [MenuCommand] = []
     private(set) var actions: [PlatformAction] = []
 
     var calendarAccessDenied: Bool { denied }
+    var supportsSchedules: Bool { schedules }
 
     func settingChanged(_ command: MenuCommand) { changes.append(command) }
 

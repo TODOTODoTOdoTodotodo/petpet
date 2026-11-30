@@ -13,6 +13,7 @@ enum RaidChecks {
         leaving(check)
         clicking(check)
         drawing(check)
+        schedules(check)
     }
 
     private static let look = FakeAppearance(hasAction: true)
@@ -193,6 +194,31 @@ enum RaidChecks {
         let thrownBefore = boss.health.value
         check.expect(roster.raid.absorbs(center, damage: 4) && boss.health.value == thrownBefore - 4
                      && !roster.raid.absorbs(outside, damage: 4), "몸에 닿은 무기만 피해")
+    }
+
+    private static func schedules(_ check: Checker) {
+        check.section("레이드: 일정 알림 때 몬스터")
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        let item = ScheduleItem(id: "e1", title: "회의", start: now.addingTimeInterval(ScheduleAnnouncer.leadTime), kind: .event, isAllDay: false)
+        let soon = ScheduleAnnouncer().announcements(for: [item], at: now)
+        let start = ScheduleAnnouncer().announcements(for: [item], at: item.start)
+        check.expect(soon.map(\.occasion) == [.soon] && start.map(\.occasion) == [.now], "일정 알림은 10분 전·시작을 구분함")
+
+        let (off, offWorld, _) = setup(pets: 0)
+        off.announce(soon[0])
+        run(off, in: offWorld, seconds: 0.1)
+        check.expect(off.raid.boss == nil, "기본은 꺼짐: 알림만 옴")
+
+        let (on, onWorld, _) = setup(pets: 0)
+        on.raid.summonsOnSchedules = true
+        on.announce(start[0])
+        on.announce(ScheduleNotice(topic: "agent:claude:1", text: "✋"))
+        run(on, in: onWorld, seconds: 0.1)
+        let quietForOthers = on.raid.boss == nil
+        on.announce(soon[0])
+        run(on, in: onWorld, seconds: 0.1)
+        check.expect(quietForOthers && on.raid.boss != nil, "켜면 10분 전 알림 때만 몬스터 (시작·AI 알림은 아님)")
+        check.expect(RaidCoordinator.timeLimit < ScheduleAnnouncer.leadTime, "레이드는 일정 시작 전에 끝남")
     }
 
     private static func drawing(_ check: Checker) {

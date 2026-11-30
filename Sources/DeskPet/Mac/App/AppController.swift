@@ -201,6 +201,8 @@ final class AppController: NSObject, NSApplicationDelegate {
 extension AppController: AppMenuHost {
     var usageSummary: String? { usageText }
     var supportsDockVisits: Bool { true }
+    /// 일정 말풍선 (캘린더·미리 알림) 있음
+    var supportsSchedules: Bool { true }
 
     var calendarAccessDenied: Bool {
         calendar.eventAccess == .denied || calendar.reminderAccess == .denied

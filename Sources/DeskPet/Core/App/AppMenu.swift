@@ -10,6 +10,8 @@ protocol AppMenuHost: AnyObject {
     var calendarAccessDenied: Bool { get }
     /// AI 작업이 끝난 앱의 Dock 아이콘을 찾을 수 있는지 (맥만)
     var supportsDockVisits: Bool { get }
+    /// 일정 말풍선이 있는지 (맥만). 없으면 일정 알림 때 몬스터 항목을 숨김
+    var supportsSchedules: Bool { get }
     /// 껍데기 쪽에 적용할 설정이 바뀜 (값은 settings에서 읽음)
     func settingChanged(_ command: MenuCommand)
     func run(_ action: PlatformAction)
@@ -17,6 +19,7 @@ protocol AppMenuHost: AnyObject {
 
 extension AppMenuHost {
     var supportsDockVisits: Bool { false }
+    var supportsSchedules: Bool { false }
 }
 
 /// This object is responsible for the status menu (macOS menu bar 👾, Windows tray) as data: pets, collection,
@@ -55,6 +58,7 @@ final class AppMenu {
         roster.agents.isEnabled = settings.agentSignalsEnabled
         roster.notices.isEnabled = settings.tossesOldNotices
         roster.raid.acceptsClicks = settings.monsterClicksEnabled
+        roster.raid.summonsOnSchedules = settings.monsterOnSchedules
         roster.aim.accuracy = settings.throwAccuracy
     }
 
@@ -87,10 +91,7 @@ final class AppMenu {
                 .command(MenuText.accuracy(level, in: language), .throwAccuracy(level), checked: level == settings.throwAccuracy)
             }),
             .command(text(.breakReminders), .toggle(.workRhythm), checked: settings.workRhythmEnabled),
-            .submenu(text(.raid), [
-                .command(text(.summonMonster), .summonMonster),
-                .command(text(.monsterClicks), .toggle(.monsterClicks), checked: settings.monsterClicksEnabled),
-            ]),
+            .submenu(text(.raid), raidItems(text)),
             .separator,
             .submenu(text(.petSize), PetSettings.scales.map { scale in
                 .command(String(format: "%.1fx", Double(scale)), .scale(scale), checked: scale == settings.scale)
@@ -161,6 +162,18 @@ final class AppMenu {
         onChange?()
     }
 
+    /// 레이드 하위 메뉴: 소환, 클릭으로 거들기, (일정 말풍선이 있으면) 일정 알림 때 몬스터
+    private func raidItems(_ text: (MenuText) -> String) -> [MenuNode] {
+        var items: [MenuNode] = [
+            .command(text(.summonMonster), .summonMonster),
+            .command(text(.monsterClicks), .toggle(.monsterClicks), checked: settings.monsterClicksEnabled),
+        ]
+        if host?.supportsSchedules == true {
+            items.append(.command(text(.monsterOnSchedules), .toggle(.monsterOnSchedules), checked: settings.monsterOnSchedules))
+        }
+        return items
+    }
+
     private func flip(_ toggle: MenuToggle) {
         switch toggle {
         case .skillJumps:
@@ -193,6 +206,9 @@ final class AppMenu {
         case .monsterClicks:
             settings.monsterClicksEnabled.toggle()
             roster.raid.acceptsClicks = settings.monsterClicksEnabled
+        case .monsterOnSchedules:
+            settings.monsterOnSchedules.toggle()
+            roster.raid.summonsOnSchedules = settings.monsterOnSchedules
         case .schedules:
             settings.schedulesEnabled.toggle()
         case .scheduleTitles:

@@ -77,6 +77,15 @@ struct ScheduleNotice: Equatable {
     var badge: SpeechBadge? = nil
     /// 든 펫을 누르면 앞으로 불러올 앱
     var appProcessID: Int32? = nil
+    /// 일정 알림이면 어느 때의 알림인지 (일정 알림 때 몬스터는 10분 전에만)
+    var occasion: Occasion? = nil
+
+    /// 일정 알림의 때: 시작 10분 전, 시작, 미리 알림 마감
+    enum Occasion: Equatable {
+        case soon
+        case now
+        case todo
+    }
 }
 
 /// 반응 말풍선 문구

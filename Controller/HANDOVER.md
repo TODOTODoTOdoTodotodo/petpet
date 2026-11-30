@@ -245,6 +245,7 @@ private/
 ### 레이드 참고
 * 메뉴 **Raid ▸ Summon Monster**로 보고 있는 모니터 바닥에 큰 몬스터(DemonCyclop, 펫의 5배, 화면 높이 40% 이하)가 걸어 들어온다. 한가한 펫이 모두 달려가 휘두르고 던진다(로그 `👹 monster summoned`, 행동 `raiding`). 몬스터 머리 위 두 줄 체력바, 가끔 쿵 해서 곁의 펫을 날림.
 * 쓰러뜨리면 🎉와 드문 물건 하나(`🏆`, `🎁 raid reward`). 90초가 지나면 떠나고, 통화가 시작되면 바로 사라진다. **Help With Clicks**(기본 꺼짐)를 켜면 몬스터를 눌러 거들 수 있지만 그동안 그 뒤의 창은 누를 수 없다.
+* **Monster At Schedule Alerts**(맥만, 기본 꺼짐)를 켜면 일정 10분 전 알림 때도 몬스터가 나온다(시작 알림·할 일·AI 알림 때는 아님).
 * 몬스터 그림은 `Assets/Bosses`(펫 목록과 별개). 새 몬스터는 `.import.json`을 그 폴더에 두고 `swift run SpriteForge import Assets/Bosses/<이름>.import.json --out Assets/Bosses/<이름>`.
 
 ### 쫓아다니기 참고

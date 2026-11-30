@@ -4,12 +4,15 @@ import Foundation
 /// the display) onto the floor of the display the user is on when summoned, sending every free resident pet at it,
 /// applying the pets' blows, thrown weapons and (only when the user turned it on) the user's clicks to its health,
 /// flinging nearby pets when it stomps, cheering and dropping a rare item when it falls, and sending it away after
-/// 90 seconds or at once when a call starts. Nothing starts during a call.
+/// 90 seconds or at once when a call starts. Nothing starts during a call. When turned on, a schedule's 10-minutes-before
+/// notice also summons one, so the fight is over well before the event starts.
 final class RaidCoordinator {
     /// 몬스터 모습 (없으면 소환하지 않음)
     var bossLook: (() -> PetAppearance?)?
     /// 사용자가 몬스터를 눌러 거들 수 있는지 (켜면 몬스터 위에서는 마우스를 받음)
     var acceptsClicks = false
+    /// 일정 10분 전 알림 때 몬스터를 부를지 (메뉴, 기본 꺼짐, 일정 말풍선이 있는 맥만)
+    var summonsOnSchedules = false
     var onEvent: ((String) -> Void)?
     private(set) var boss: RaidBoss?
     private var summonRequested = false
@@ -48,6 +51,13 @@ final class RaidCoordinator {
     /// 메뉴 "몬스터 소환": 다음 틱에 내보냄 (이미 있거나 통화 중이면 무시)
     func summon() {
         summonRequested = true
+    }
+
+    /// 알림이 들어옴: 켜 두었고 일정 10분 전 알림이면 몬스터를 부름 (시작·할 일·AI 알림·다시 띄운 알림은 아님)
+    func heard(_ notice: ScheduleNotice) {
+        guard summonsOnSchedules, notice.occasion == .soon else { return }
+        onEvent?("📅 schedule alert summons a monster")
+        summon()
     }
 
     /// screenID: 사용자가 보고 있는 모니터 (없으면 첫 모니터)

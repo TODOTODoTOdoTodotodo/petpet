@@ -77,6 +77,12 @@ final class PetSettings {
         set { store.set(flag: newValue, forKey: "agentSignalsEnabled") }
     }
 
+    /// 일정 시작 10분 전 알림 때 레이드 몬스터가 나옴 (맥만, 기본 꺼짐)
+    var monsterOnSchedules: Bool {
+        get { store.flag(forKey: "monsterOnSchedules") ?? false }
+        set { store.set(flag: newValue, forKey: "monsterOnSchedules") }
+    }
+
     /// 레이드 몬스터를 눌러 거들기 (켜면 몬스터 뒤의 창은 레이드 동안 누를 수 없음, 기본 꺼짐)
     var monsterClicksEnabled: Bool {
         get { store.flag(forKey: "monsterClicksEnabled") ?? false }

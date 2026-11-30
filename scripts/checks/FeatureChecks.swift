@@ -154,7 +154,7 @@ enum FeatureChecks {
         let texts = { (at: TimeInterval) in announcer.announcements(for: items, at: base.addingTimeInterval(at)).map(\.text) }
         check.expect(texts(-30).isEmpty, "10분 전 시점 이전엔 말 없음")
         let soon = announcer.announcements(for: items, at: base.addingTimeInterval(5))
-        check.expect(soon == [ScheduleNotice(topic: "m1", text: "10분 뒤 · 주간 회의", discreetText: "10분 뒤 일정")],
+        check.expect(soon == [ScheduleNotice(topic: "m1", text: "10분 뒤 · 주간 회의", discreetText: "10분 뒤 일정", occasion: .soon)],
                      "10분 전 알림, 종일 일정 제외 (제목 없는 문구도 함께)", "\(soon)")
         check.expect(texts(35).isEmpty, "같은 시점은 한 번만")
         check.expect(texts(610) == ["지금 · 주간 회의"], "시작 시각 알림")

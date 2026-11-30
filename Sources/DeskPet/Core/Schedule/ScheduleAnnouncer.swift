@@ -41,7 +41,7 @@ final class ScheduleAnnouncer {
                 guard !announced.contains(key) else { continue }
                 announced.insert(key)
                 let notice = ScheduleNotice(topic: item.id, text: text(phrase, title: item.title, hidden: hidesTitles),
-                                            discreetText: text(phrase, title: item.title, hidden: true))
+                                            discreetText: text(phrase, title: item.title, hidden: true), occasion: phrase)
                 due.append((moment, notice))
             }
         }
@@ -50,7 +50,7 @@ final class ScheduleAnnouncer {
     }
 
     /// 항목별 알릴 시점과 앞말
-    private func moments(of item: ScheduleItem) -> [(Date, Phrase)] {
+    private func moments(of item: ScheduleItem) -> [(Date, ScheduleNotice.Occasion)] {
         switch item.kind {
         case .event:
             return [(item.start.addingTimeInterval(-Self.leadTime), .soon), (item.start, .now)]
@@ -59,14 +59,8 @@ final class ScheduleAnnouncer {
         }
     }
 
-    private enum Phrase {
-        case soon
-        case now
-        case todo
-    }
-
     /// 짧은 명사형 문구. 제목을 숨기면 종류만 말함
-    private func text(_ phrase: Phrase, title: String, hidden: Bool) -> String {
+    private func text(_ phrase: ScheduleNotice.Occasion, title: String, hidden: Bool) -> String {
         let minutes = Int(Self.leadTime / 60)
         if hidden {
             switch phrase {

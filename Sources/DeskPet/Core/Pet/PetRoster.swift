@@ -226,6 +226,7 @@ final class PetRoster: NoticeBoard {
     /// 더미에 구겨 둔 같은 알림은 새 알림으로 바꿈
     func announce(_ notice: ScheduleNotice) {
         notices.withdraw(topic: notice.topic)
+        raid.heard(notice)
         if let holder = pets.first(where: { $0.noticeTopic == notice.topic }) {
             holder.announce(notice)
             onEvent?("📅 [\(holder.id)] notice updated: \(notice.text)")
