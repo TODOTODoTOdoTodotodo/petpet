@@ -113,6 +113,8 @@ protocol PetBehavior: AnyObject {
     func poked(_ pet: Pet, streak: Int) -> PetBehavior?
     /// 일정 알림을 말할 때 바꿀 행동
     func announcing(_ pet: Pet, for duration: TimeInterval) -> PetBehavior?
+    /// 타격 멈춤으로 이번 틱을 건너뜀 (상대와 맞춘 시계가 있으면 여기서 셈)
+    func whileFrozen(_ pet: Pet, dt: TimeInterval)
 }
 
 extension PetBehavior {
@@ -130,6 +132,7 @@ extension PetBehavior {
     var trainRank: Int? { nil }
     var bodyRotation: CGFloat { 0 }
     func begin(_ pet: Pet) {}
+    func whileFrozen(_ pet: Pet, dt: TimeInterval) {}
 
     /// 공중·등반·들린 상태는 하트만 띄움
     func poked(_ pet: Pet, streak: Int) -> PetBehavior? {

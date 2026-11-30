@@ -35,7 +35,8 @@ final class SparMatch {
 
 /// This object is responsible for one pet's side of a play-fight: facing the other pet,
 /// taking turns swinging its attack (or lunging when it has no attack frames), getting knocked back with 💥,
-/// and ending with ✌️ or 🏳️. It is friendly sparring, never damage.
+/// and ending with ✌️ or 🏳️. Each hit freezes both pets for a moment (the one hit longer, shaking) while the shared
+/// round clock keeps going so the two sides stay in step. It is friendly sparring, never damage.
 final class SparBehavior: PetBehavior {
     let name = "sparring"
     let occupiesSpace = true
@@ -111,10 +112,16 @@ final class SparBehavior: PetBehavior {
                 if attacking { pet.restartAnimation() }
             }
             let local = elapsed - Double(current) * SparMatch.roundTime
-            if !attacking, !wasHit, local >= SparMatch.hitAt {
+            // 닿는 순간: 맞은 쪽은 멈춰 떨다가 밀려나고, 때린 쪽은 아주 잠깐 멈춤
+            if !wasHit, local >= SparMatch.hitAt {
                 wasHit = true
-                knockback = Self.knockbackTime
-                pet.say(Self.hitText, for: 0.5)
+                if attacking {
+                    pet.landedHit()
+                } else {
+                    knockback = Self.knockbackTime
+                    pet.say(Self.hitText, for: 0.5)
+                    pet.struck()
+                }
             }
         } else if !finaleShown {
             finaleShown = true
@@ -139,6 +146,11 @@ final class SparBehavior: PetBehavior {
         }
         let away: Facing = opponent.position.x >= pet.position.x ? .west : .east
         return WalkBehavior(direction: away, duration: context.planner.strollDuration())
+    }
+
+    /// 멈춘 동안에도 라운드 시계는 흐름 (멈춤 길이가 달라도 두 펫이 같은 라운드에 있게)
+    func whileFrozen(_ pet: Pet, dt: TimeInterval) {
+        elapsed += dt
     }
 
     /// 클릭하면 대결을 그만두고 평소 반응

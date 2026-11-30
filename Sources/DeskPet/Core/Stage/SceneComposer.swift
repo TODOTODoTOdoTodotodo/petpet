@@ -9,7 +9,8 @@ struct Scene<Frame> {
 
 /// This object is responsible for turning the simulation into what to draw this tick, the same way on every platform:
 /// placing each pet's sprite so its feet touch the ledge and its body is centered on its position (also when mirrored
-/// or upside down), hiding speech while nearly invisible or during calls, and deciding hats, held items and sparkles.
+/// or upside down), shaking a pet that was just hit (its hat and held item with it), hiding speech while nearly invisible
+/// or during calls, and deciding hats, held items and sparkles.
 /// The platform stage only puts the resulting drawings on its screens.
 final class SceneComposer<Frame> {
     /// 반짝 발자국이 생기는 친밀도 레벨
@@ -51,7 +52,9 @@ final class SceneComposer<Frame> {
         // 뒤집혔으면 발 높이를 축으로 뒤집은 자리 (머리가 발 아래)
         let bottom = pet.pose.upsideDown ? pet.position.y - side + body.footInset * pet.scale : pet.position.y - body.footInset * pet.scale
         let centerShift = (body.centerX - Pet.frameSide / 2) * pet.scale * (frame.mirrored ? -1 : 1)
-        let left = pet.position.x - side / 2 - centerShift
+        // 맞은 펫은 몸·모자·든 물건을 함께 옆으로 떪 (말풍선은 그대로)
+        let shake = pet.shakeOffset
+        let left = pet.position.x - side / 2 - centerShift + shake
         return PetDrawing(
             id: pet.id,
             frame: frame,
@@ -66,8 +69,11 @@ final class SceneComposer<Frame> {
             alpha: pet.opacity,
             upsideDown: pet.pose.upsideDown,
             hiddenAbove: pet.pose.hiddenAbove,
-            hat: pet.hat.map { ($0, HatPlacement.frame(of: $0, on: pet)) },
-            held: pet.heldItem.flatMap { item in HeldPlacement.rect(on: pet).map { (item, $0) } },
+            hat: pet.hat.map { hat in
+                let frame = HatPlacement.frame(of: hat, on: pet)
+                return (hat, HatFrame(rect: frame.rect.offsetBy(dx: shake, dy: 0), flipX: frame.flipX, flipY: frame.flipY))
+            },
+            held: pet.heldItem.flatMap { item in HeldPlacement.rect(on: pet).map { (item, $0.offsetBy(dx: shake, dy: 0)) } },
             rotation: pet.behavior.bodyRotation,
             sparkles: pet.level >= Self.sparkleLevel && pet.animation == .walk && pet.support != nil,
             sparkleTier: pet.sparkleTier
