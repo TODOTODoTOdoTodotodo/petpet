@@ -68,7 +68,7 @@ jobs:
           if ($seen.ProcessName -ne 'bash') { throw "pid $($signal.pid) is $($seen.ProcessName), expected bash" }
           Write-Host "hook took $($clock.ElapsedMilliseconds) ms with DeskPet closed"
           Remove-Item "$signals\*" -Force
-      # 연기 시험: 메모장을 띄우고 DeskPet.exe를 32초 돌려, 모니터·창 목록·펫·트레이·그린 픽셀·장식·입력을 확인하고 화면을 캡처함
+      # 연기 시험: 메모장을 띄우고 DeskPet.exe를 56초 돌려, 모니터·창 목록·펫·트레이·그린 픽셀·장식·입력을 확인하고 화면을 캡처함
       - name: Smoke test (DeskPet.exe)
         shell: pwsh
         timeout-minutes: 3
@@ -82,11 +82,12 @@ jobs:
           Set-Content "$env:DESKPET_DATA_DIR\claude-usage.json" "{`"five_hour`":{`"used_percentage`":85,`"resets_at`":$resets}}"
           Start-Process notepad
           Start-Sleep -Seconds 3
-          $seconds = 32
+          $seconds = 56
           $app = Start-Process -FilePath "$bin\DeskPet.exe" -ArgumentList '--smoke', "$seconds", '--drive', '--scene', '--report', 'smoke.json' -PassThru -NoNewWindow
           # --drive: 펫이 올라탄 창을 앱이 조금씩 옮기고, 실제 입력(SendInput)으로 펫을 끌어 던지고·찌르고·우클릭 메뉴를 열었다 닫음
           # --scene: 그 뒤 모자·든 물건·이모지 말풍선을 두고, 무기를 던지고, 물건을 떨어뜨려 클릭하고, 입력 창으로 이름을 지음.
-          #          끝으로 메모장 아래 숨은 자식의 기다림 신호 → 메모장 아이콘 ✋ → 메모장을 내리고 펫을 눌러 다시 앞으로
+          #          메모장 아래 숨은 자식의 기다림 신호 → 메모장 아이콘 ✋ → 메모장을 내리고 펫을 눌러 다시 앞으로.
+          #          끝으로 메뉴로 몬스터를 불러 펫들이 때리는지, 클릭으로 거들기 끔/켬, 쓰러지면 🎉·드문 물건·사라짐
           # 첫 캡처 때 README 훅을 한 번 돌려, 켜진 DeskPet이 신호 파일을 곧바로 가져가 훅이 빨리 끝나는지 봄
           $bash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'
           $hook = 'mkdir -p ~/.deskpet/signals && read w < /proc/$$/winpid && f=~/.deskpet/signals/$$ && printf ''{"kind":"working","source":"claude","pid":%s}'' $w > $f.tmp && mv $f.tmp $f.json && for i in 1 2 3; do [ -e $f.json ] || break; sleep 0.1; done'
@@ -94,7 +95,7 @@ jobs:
           # 3초마다 화면 캡처 (DWM이 합성한 화면이라 레이어드 창도 찍힘). 캡처가 안 돼도 판정은 보고서로 함
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $shots = 0
-          while (-not $app.HasExited -and $shots -lt 10) {
+          while (-not $app.HasExited -and $shots -lt 18) {
             Start-Sleep -Seconds 3
             if ($null -eq $hookLeft) {
               $clock = [System.Diagnostics.Stopwatch]::StartNew()
@@ -171,6 +172,22 @@ jobs:
           if ($r.stage.bubblesBadged -lt 1) { throw "no bubble was drawn with an app icon" }
           if (-not $s.agentForeground) { throw "poking the pet did not bring notepad forward (cleared: $($s.agentCleared))" }
           if ($a.broughtForward -lt 1) { throw "SetForegroundWindow never succeeded ($($a.bringForwardAsked) asked)" }
+          # 레이드: 메뉴로 부른 몬스터와 두 줄 체력바가 그려지고, 펫들이 때리고, 거들기를 끄면 클릭이 뒤 창으로·켜면 몬스터가 받고,
+          #         쓰러지면 🎉·드문 물건·사라짐
+          Write-Host "raid: $($s | Select-Object raid* | ConvertTo-Json -Compress), monsters: $($r.monsters -join ','), drawn boss $($drawn.boss) bar $($drawn.healthBar)"
+          if ($r.monsters -notcontains 'DemonCyclop') { throw "monster skin not loaded: '$($r.monsters -join ',')'" }
+          if (-not $s.raidSummoned) { throw "monster was not summoned from the menu" }
+          if (-not $drawn.boss) { throw "monster never drawn" }
+          if ($drawn.healthBar -lt 3) { throw "health bar drew $($drawn.healthBar) of 3 layers" }
+          if (-not ($s.raidPetDamage -gt 0)) { throw "pets never hit the monster (raiders: $($s.raidRaiders))" }
+          if (-not $s.raidTrailSeen) { throw "white trail never lagged behind the red bar" }
+          if (-not $s.raidClickPassedThrough) { throw "monster caught the mouse with Help With Clicks off" }
+          if (-not $s.raidCaughtClick) { throw "monster did not take the mouse with Help With Clicks on" }
+          if ($s.raidCaughtClickDamage -lt 2) { throw "click on the monster did no damage ($($s.raidCaughtClickDamage))" }
+          if (-not $s.raidCheered) { throw "no pet cheered the win" }
+          # 드문 물건은 발판이 있어야 떨어짐. 러너의 터미널 창이 화면을 거의 덮으면 자리가 없어 경고만
+          if (-not $s.raidReward) { Write-Host "::warning::no rare item dropped for the win (no free ledge on the runner screen?)" }
+          if (-not $s.raidGone) { throw "defeated monster did not vanish" }
           # 4단계: 키 누른 수(내용 없이), 마이크 확인(WASAPI), Claude 사용량, 펫 트레이 아이콘
           $senses = $r.senses
           Write-Host "senses: $($senses | ConvertTo-Json -Compress), usage: $($r.usage | ConvertTo-Json -Compress)"
@@ -225,6 +242,9 @@ jobs:
           $skins = Get-ChildItem "$env:DESKPET_DIR\Assets\Skins" -Directory | ForEach-Object Name
           $private = Get-Content scripts\private-skins.txt | Where-Object { $_ -and -not $_.StartsWith('#') }
           if ($skins | Where-Object { $private -contains $_ }) { throw "private skin in the zip" }
+          # 레이드 몬스터는 펫 목록 밖 Assets/Bosses로
+          if (-not (Test-Path "$env:DESKPET_DIR\Assets\Bosses\DemonCyclop\metadata.json")) { throw "monster not in the zip" }
+          if (Test-Path "$env:DESKPET_DIR\Assets\Skins\DemonCyclop") { throw "monster listed among pet skins" }
           # 창 없는 실행 파일인지 (PE 헤더의 Subsystem = 2, WINDOWS_GUI)
           $bytes = [IO.File]::ReadAllBytes($exe)
           $pe = [BitConverter]::ToInt32($bytes, 0x3C)
@@ -240,7 +260,10 @@ jobs:
           if ($r.skins.Count -lt 10) { throw "installed app found $($r.skins.Count) skins at $($r.skinsDirectory)" }
           if ($r.ticks -lt 100) { throw "installed app ticked $($r.ticks) times" }
           if ($r.stage.bubbleFailures -gt 0) { throw "DirectWrite failed in the installed app" }
-          Write-Host "installed app: $($r.skins.Count) skins from $($r.skinsDirectory), $($r.ticks) ticks, tray $($r.tray), pet icon $($r.trayPetIcon)"
+          if ($r.monsters -notcontains 'DemonCyclop') { throw "installed app loaded no monster: '$($r.monsters -join ',')'" }
+          $installedLog = Get-Content "$env:DESKPET_DATA_DIR\Logs\pet_debug.log" -Raw -Encoding utf8
+          if ($installedLog -notlike '*Loaded monsters: DemonCyclop*') { throw "installed app log has no monster line" }
+          Write-Host "installed app: $($r.skins.Count) skins and monsters $($r.monsters -join ',') from $($r.skinsDirectory), $($r.ticks) ticks, tray $($r.tray), pet icon $($r.trayPetIcon)"
           $env:DESKPET_UNINSTALL = '1'
           & .\install.ps1
           if (Test-Path $env:DESKPET_DIR) { throw "uninstall left $env:DESKPET_DIR" }

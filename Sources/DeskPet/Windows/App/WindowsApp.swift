@@ -2,7 +2,7 @@ import Foundation
 import WinSDK
 
 /// 실행 옵션 (`--smoke 초`: 그 시간만 돌고 보고서를 남긴 뒤 끝남, `--report 경로`, `--drive`: 연기 시험 중 창 옮기기·펫 누르기,
-/// `--scene`: 연기 시험 중 모자·말풍선·무기·물건 클릭·이름 짓기)
+/// `--scene`: 연기 시험 중 모자·말풍선·무기·물건 클릭·이름 짓기·AI 작업 알림·레이드)
 struct LaunchOptions {
     var smokeSeconds: TimeInterval?
     var reportPath = "deskpet-smoke.json"
@@ -269,6 +269,7 @@ final class WindowsApp {
             "windows": desktop.windows().prefix(40).map { ["owner": $0.owner, "frame": box($0.frame)] },
             "frontmost": desktop.frontmostApp()?.bundleID ?? "",
             "skins": library.names,
+            "monsters": bosses.names,
             "skinsDirectory": skinsDirectory.path,
             "pets": roster.pets.map {
                 ["id": $0.id, "look": $0.appearance.name, "x": Double($0.position.x), "y": Double($0.position.y), "behavior": $0.behavior.name]

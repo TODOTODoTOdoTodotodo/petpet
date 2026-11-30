@@ -8,7 +8,10 @@ import WinSDK
 /// the menu's text prompt, filling the prompt like a person would. Last it tries an AI task alert end to end: it opens
 /// Notepad, starts a hidden child process under it (as a terminal hosts an AI tool), drops a "waiting" signal naming that
 /// child into the inbox, checks a pet holds ✋ with Notepad's icon, minimizes Notepad and pokes the pet so Notepad comes
-/// back to the front. What happened goes into the smoke report; what got drawn is the stage's.
+/// back to the front. Then it summons a raid monster from the menu, waits for the pets to hit it, checks a click on it
+/// falls through to the window behind while Help With Clicks is off and lands on it once turned on, finishes it off and
+/// watches for the cheer, the rare item and the monster vanishing. What happened goes into the smoke report; what got
+/// drawn is the stage's.
 /// It only runs on the CI runner; a normal launch never creates it.
 final class SceneProbe {
     /// 이름 짓기 시험에 넣는 이름 (한글이 입력 칸을 거쳐 그대로 오는지)
@@ -40,6 +43,11 @@ final class SceneProbe {
     private var pressed = 0
     private var notes: [String] = []
     private var results: [String: Any] = [:]
+    /// 레이드: 누를 화면 점, 누르기 전 체력, 부르기 전 떨어져 있던 물건, 흰 띠가 빨간 바보다 늦게 줄어든 적이 있는지
+    private var raidTarget: POINT?
+    private var healthBeforeClick: Double = 0
+    private var itemsBeforeRaid = Set<ObjectIdentifier>()
+    private var trailSeen = false
 
     init(roster: PetRoster, treasury: Treasury, inbox: URL, world: @escaping () -> World, isReady: @escaping () -> Bool,
          perform: @escaping (MenuCommand) -> Void) {
@@ -50,7 +58,9 @@ final class SceneProbe {
         self.isReady = isReady
         self.perform = perform
         steps = [dress, pressKeys, waitForDriver, throwWeapons, wait(1.5), dropItem, clickItem, wait(0.5), openNaming, fillPrompt, checkName,
-                 openHost, signalWaiting, waitForNotice, wait(0.6), pokeHolder, checkForeground, closeHost]
+                 openHost, signalWaiting, waitForNotice, wait(0.6), pokeHolder, checkForeground, closeHost,
+                 summonMonster, waitForMonster, waitForPetHits, clickThroughMonster, toggleMonsterClicks, waitForMonsterClicks(true),
+                 clickMonster, toggleMonsterClicks, waitForMonsterClicks(false), finishMonster, waitForMonsterGone]
     }
 
     var report: [String: Any] {
@@ -60,8 +70,9 @@ final class SceneProbe {
     /// 틱마다 (메뉴·입력 창이 열린 동안에는 그 타이머로) 부름
     func tick(now: TimeInterval) {
         self.now = now
-        // 말풍선이 늘 보이게 1.2초마다 다시 말함 (컬러 이모지 확인용)
-        if let pet, now - lastSpeech >= 1.2 {
+        if let gauge = roster.raid.boss?.health, gauge.trailing > gauge.value + 0.5 { trailSeen = true }
+        // 말풍선이 늘 보이게 1.2초마다 다시 말함 (컬러 이모지 확인용). 레이드 때는 🎉를 덮지 않게 쉼
+        if let pet, results["raidSummoned"] == nil, now - lastSpeech >= 1.2 {
             pet.say(Chatter.love, for: 1.5)
             lastSpeech = now
         }
@@ -316,6 +327,146 @@ final class SceneProbe {
         // 띄운 메모장만 닫음 (CI가 먼저 띄운 메모장은 창 목록 확인에 쓰므로 그대로)
         if host?.isRunning == true { host?.terminate() }
         host = nil
+        return true
+    }
+
+    // MARK: - Raid
+
+    /// 메뉴 명령으로 몬스터 부르기 (사용자가 트레이 메뉴에서 고른 것과 같은 길)
+    private func summonMonster(_ elapsed: TimeInterval) -> Bool {
+        itemsBeforeRaid = Set(roster.finding.items.map { ObjectIdentifier($0) })
+        results["raidSummoned"] = false
+        perform(.summonMonster)
+        return true
+    }
+
+    /// 몬스터가 나올 때까지 (3초까지)
+    private func waitForMonster(_ elapsed: TimeInterval) -> Bool {
+        guard let boss = roster.raid.boss else {
+            if elapsed > 3 { notes.append("monster never appeared") }
+            return elapsed > 3
+        }
+        results["raidSummoned"] = true
+        results["raidHealth"] = boss.health.maximum
+        results["raidScale"] = Double(boss.scale)
+        results["raidResidents"] = roster.residents.count
+        return true
+    }
+
+    /// 펫들이 다가가 때려 체력이 줄 때까지 (20초까지, 몬스터는 화면 끝에서 걸어 들어옴)
+    private func waitForPetHits(_ elapsed: TimeInterval) -> Bool {
+        let raiders = roster.pets.filter { $0.behavior is RaidAttackBehavior }.count
+        results["raidRaiders"] = max(results["raidRaiders"] as? Int ?? 0, raiders)
+        guard let boss = roster.raid.liveBoss else {
+            notes.append("monster gone before the pets hit it")
+            return true
+        }
+        let damage = boss.health.maximum - boss.health.value
+        guard damage > 0 else {
+            if elapsed > 20 { notes.append("pets never hit the monster") }
+            return elapsed > 20
+        }
+        results["raidPetDamage"] = damage
+        results["raidFirstHitAfter"] = elapsed
+        return true
+    }
+
+    /// 클릭으로 거들기가 꺼진 동안 몬스터 위를 누르면 그 자리 창이 DeskPet이 아니어야 함 (뒤 창으로 지나감)
+    private func clickThroughMonster(_ elapsed: TimeInterval) -> Bool {
+        pressMonster(elapsed, result: "raidClickPassedThrough", expectsCatch: false)
+    }
+
+    /// 클릭으로 거들기 켜기·끄기 (메뉴 명령)
+    private func toggleMonsterClicks(_ elapsed: TimeInterval) -> Bool {
+        perform(.toggle(.monsterClicks))
+        return true
+    }
+
+    private func waitForMonsterClicks(_ on: Bool) -> (TimeInterval) -> Bool {
+        { [unowned self] elapsed in
+            guard self.roster.raid.acceptsClicks == on else {
+                if elapsed > 2 { self.notes.append("Help With Clicks did not turn \(on ? "on" : "off")") }
+                return elapsed > 2
+            }
+            return true
+        }
+    }
+
+    /// 켠 동안 몬스터를 누르면 DeskPet 창이 받고 체력이 줄어야 함
+    private func clickMonster(_ elapsed: TimeInterval) -> Bool {
+        pressMonster(elapsed, result: "raidCaughtClick", expectsCatch: true)
+    }
+
+    /// 몬스터 몸 위 (펫·물건이 없는 곳)를 겨누고, 다음 틱에 그 자리 창을 보고 실제 클릭, 몇 틱 뒤 줄어든 체력을 남김
+    private func pressMonster(_ elapsed: TimeInterval, result: String, expectsCatch: Bool) -> Bool {
+        guard let boss = roster.raid.liveBoss else {
+            notes.append("monster gone before \(result)")
+            pressed = 0
+            return true
+        }
+        switch pressed {
+        case 0:
+            guard let point = monsterPoint(of: boss) else {
+                if elapsed > 4 { notes.append("no clear spot on the monster for \(result)") }
+                return elapsed > 4
+            }
+            let target = WindowsCoordinates.current().screenPoint(point)
+            raidTarget = target
+            _ = SetCursorPos(target.x, target.y)
+        case 1:
+            guard let target = raidTarget else { break }
+            var pid: DWORD = 0
+            if let window = WindowFromPoint(target) { _ = GetWindowThreadProcessId(window, &pid) }
+            let caught = pid == GetCurrentProcessId()
+            results[result] = caught == expectsCatch
+            healthBeforeClick = boss.health.value
+            send(MOUSEEVENTF_LEFTDOWN)
+            send(MOUSEEVENTF_LEFTUP)
+        case 2, 3:
+            break
+        default:
+            // 그사이 펫이 때린 만큼도 들어 있음
+            results[result + "Damage"] = healthBeforeClick - boss.health.value
+            pressed = 0
+            return true
+        }
+        pressed += 1
+        return false
+    }
+
+    /// 몬스터 몸 위 3/4 높이 가운데 (바닥의 펫보다 높음). 그 점에 펫이나 물건이 있거나 화면 밖이면 nil
+    private func monsterPoint(of boss: RaidBoss) -> CGPoint? {
+        let body = boss.bodyRect
+        let point = CGPoint(x: body.midX, y: body.minY + body.height * 0.75)
+        guard world().screens.contains(where: { $0.frame.insetBy(dx: 8, dy: 8).contains(point) }),
+              roster.pet(at: point) == nil, roster.finding.item(at: point) == nil else { return nil }
+        return point
+    }
+
+    /// 시험 시간을 줄이려고 체력을 1만 남김. 마지막 한 대는 펫이 침 (틱 밖에서 쓰러뜨리면 펫이 먼저 쉬러 가 🎉가 없음)
+    private func finishMonster(_ elapsed: TimeInterval) -> Bool {
+        guard let boss = roster.raid.liveBoss else {
+            notes.append("monster gone before the last blow")
+            return true
+        }
+        results["raidHealthLeft"] = boss.health.value
+        if boss.health.value > 1 { boss.hit(boss.health.value - 1) }
+        return true
+    }
+
+    /// 펫이 마지막 한 대를 쳐 몬스터가 흐려져 사라질 때까지 (12초까지). 그사이 🎉와 드문 물건을 봄
+    private func waitForMonsterGone(_ elapsed: TimeInterval) -> Bool {
+        if roster.raid.boss?.phase == .defeated, results["raidDefeatedAfter"] == nil { results["raidDefeatedAfter"] = elapsed }
+        if roster.pets.contains(where: { $0.speech?.text == RaidCoordinator.cheerText }) { results["raidCheered"] = true }
+        if let reward = roster.finding.items.first(where: { !itemsBeforeRaid.contains(ObjectIdentifier($0)) && $0.kind.rarity == .rare }) {
+            results["raidReward"] = reward.kind.id
+        }
+        results["raidTrailSeen"] = trailSeen
+        guard roster.raid.boss == nil else {
+            if elapsed > 12 { notes.append("monster never fell and vanished") }
+            return elapsed > 12
+        }
+        results["raidGone"] = true
         return true
     }
 

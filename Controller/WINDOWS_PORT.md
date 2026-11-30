@@ -367,3 +367,14 @@
 - **훅:** README에 윈도우용 줄을 따로 둠(`/proc/$$/winpid` + 최대 0.3초 기다림). Claude Code가 윈도우에서 훅을 Git Bash로 돌린다는 전제(실제 PC에서 확인 필요).
 - **뺀 것:** 작업 표시줄 단추 자리(UI Automation). COM 코드가 커지고 단추 순서·겹침 처리가 불안정해 이번에는 창 도약만. 메뉴 문구도 아직 필요 없음.
 - **CI:** 훅 줄 단독 시험(Git Bash, DeskPet 꺼짐) + 연기 시험 중 훅 한 번(DeskPet이 파일을 가져감) + 메모장 아래 숨은 자식 신호 → 부모 찾기·아이콘 ✋·누르면 메모장 앞으로. 연기 시험은 32초로 늘림.
+
+### 10.13 레이드 연기 시험 (2026-11-30)
+- 레이드(#6 2단계)는 ffd34e8·d3a1d91에서 Core와 윈도우 무대(`OverlayStage`의 `boss`·`healthBar` 층, 거들기를 켰을 때만 몬스터 몸을 잡기 영역으로)가 함께 들어옴. 자세한 동작은 `DESKTOP_PET_CONTROLLER.md` 6.26.
+- **연기 시험 (`SceneProbe`):** AI 작업 알림 다음에 메뉴 명령 `.summonMonster`로 몬스터를 부름. 펫이 때려 체력이 줄 때까지 기다림(20초까지).
+  - 거들기를 끈 채 몬스터 몸 위 3/4 높이를 겨누고 `WindowFromPoint`가 DeskPet 창이 아닌지 본 뒤 실제 클릭.
+  - 메뉴로 거들기를 켜고 같은 자리에서 DeskPet 창이 받는지, 클릭 뒤 체력이 2 이상 주는지 봄. 끝나면 다시 끔.
+  - 시험 시간을 줄이려고 체력을 1만 남기고 마지막 한 대는 펫이 침. 🎉·드문 물건·사라짐과, 흰 띠가 빨간 바보다 늦게 준 적이 있는지 남김.
+  - 드문 물건은 경고만: 러너의 Windows Terminal 창(1030×628)이 화면을 거의 덮어, 떨어뜨릴 발판이 없으면 `drop`이 nil(평소 물건도 같음).
+- **보고서:** `monsters`(읽은 몬스터 스킨), `scene.raid*`. 그린 수는 무대의 `mostDrawn.boss`·`mostDrawn.healthBar`.
+- **포장:** 설치본에 `Assets/Bosses/DemonCyclop/metadata.json`이 있고 `Assets/Skins`에는 없는지, 설치본 보고서 `monsters`와 로그 `👹 Loaded monsters: DemonCyclop`을 확인함.
+- 연기 시험은 56초, 캡처는 18장까지로 늘림.
