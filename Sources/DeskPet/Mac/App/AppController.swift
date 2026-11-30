@@ -6,6 +6,8 @@ import SpriteKit
 final class AppController: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem!
     private var library: MacSkinLibrary!
+    /// 레이드 몬스터 스킨 (Assets/Bosses)
+    private var bosses: MacSkinLibrary!
     private var habitat: Habitat!
     private var lineup: PetLineup<SKTexture>!
     private let settings = PetSettings(store: UserDefaultsSettingsStore())
@@ -39,8 +41,13 @@ final class AppController: NSObject, NSApplicationDelegate {
             PetLogger.shared.log("📦 Loaded skin asset: \(name)" + (blank > 0 ? " (skipped \(blank) blank frames)" : ""))
         }
 
+        bosses = MacSkinLibrary(directory: SkinFolder.bosses(besides: skinsDirectory), loader: MacSpriteLoader.load)
+        PetLogger.shared.log("👹 Loaded monsters: \(bosses.names.joined(separator: ", "))")
+
         let roster = PetRoster()
         roster.onEvent = { PetLogger.shared.log($0) }
+        roster.raid.onEvent = { PetLogger.shared.log($0) }
+        roster.raid.bossLook = { [weak self] in self?.bosses.skins[RaidCoordinator.bossName] ?? self?.bosses.skins.values.first }
         roster.messengerLook = { [weak self] in self?.lineup.nextMessengerLook() }
         roster.skills.onEvent = { PetLogger.shared.log($0) }
         roster.attention.onEvent = { PetLogger.shared.log($0) }

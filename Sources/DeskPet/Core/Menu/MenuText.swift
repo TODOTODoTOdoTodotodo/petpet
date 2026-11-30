@@ -30,6 +30,7 @@ enum MenuText: CaseIterable {
     case skillJumps, followDisplay, quietDuringCalls, tireWithUsage, agentSignals, dockVisits, reactToTyping, pointerPranks, breakReminders
     case petSize, opacity
     case scheduleBubbles, hideScheduleTitles, tossNotices, allowCalendarAccess
+    case raid, summonMonster, monsterClicks
     case openDebugLog, quit
     case usageNone, usageReset
     case pets, addPet, addAnotherPet, removePet, allPetsAs, removeThisPet
@@ -104,6 +105,9 @@ enum MenuText: CaseIterable {
         case .scheduleBubbles: ("Schedule Bubbles", "일정 말풍선")
         case .hideScheduleTitles: ("Hide Schedule Titles", "일정 제목 숨김")
         case .tossNotices: ("Toss Old Notices", "오래 둔 알림 던지기")
+        case .raid: ("Raid", "레이드")
+        case .summonMonster: ("Summon Monster", "몬스터 소환")
+        case .monsterClicks: ("Help With Clicks", "클릭으로 거들기")
         case .allowCalendarAccess: ("Allow Calendar Access…", "캘린더 접근 허용…")
         case .openDebugLog: ("Open Debug Log", "디버그 로그 열기")
         case .quit: ("Quit DeskPet", "DeskPet 종료")

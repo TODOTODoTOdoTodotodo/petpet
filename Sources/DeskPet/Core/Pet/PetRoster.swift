@@ -3,7 +3,7 @@ import Foundation
 /// This object is responsible for the pets living on the desktop: adding, removing and restyling them,
 /// advancing each one through the world, letting them meet, giving every schedule notice its own pet
 /// (calling in messenger pets when the residents are busy) and every AI agent signal its bubble, piling up notices left
-/// unanswered too long and announcing them again when clicked, reacting when the user switches windows,
+/// unanswered too long and announcing them again when clicked, running raids on a summoned monster, reacting when the user switches windows,
 /// keeping quiet during calls, and dropping lost pets back onto the main display.
 /// Pets live here rather than in any display's scene, so display changes never lose them.
 final class PetRoster: NoticeBoard {
@@ -33,6 +33,8 @@ final class PetRoster: NoticeBoard {
     let agents = AgentSignalCoordinator()
     /// 오래 확인하지 않은 알림을 구겨 던진 더미
     let notices = NoticePileCoordinator()
+    /// 소환한 몬스터를 펫들이 함께 토벌
+    let raid = RaidCoordinator()
     /// 사용 중에 가끔 떨어지는 물건과 줍기
     let finding: FindingCoordinator
     /// 펫이 겪은 일을 친밀도(❤️)·레벨로
@@ -212,6 +214,10 @@ final class PetRoster: NoticeBoard {
         affection.step(dt: dt, pets: pets, idleSeconds: idleSeconds)
         agents.step(pets: pets, world: world, board: self, planner: planner, quiet: isQuiet)
         notices.step(dt: dt, pets: pets, world: world, quiet: isQuiet)
+        if case .won(let screenID) = raid.step(dt: dt, pets: pets, world: world, planner: planner, quiet: isQuiet,
+                                                screenID: follow.activeScreenID) {
+            rewardRaid(on: screenID, in: world)
+        }
         dismissDeliveredMessengers()
         deliverPendingNotices(in: world)
     }
@@ -246,6 +252,7 @@ final class PetRoster: NoticeBoard {
     /// 사용자가 물건을 클릭함: 구긴 알림이면 다시 띄우고, 떨어진 물건이면 가까운 한가한 펫이 바로 주우러 감. 눌렀으면 true
     @discardableResult
     func fetch(itemAt point: CGPoint, in world: World) -> Bool {
+        if raid.click(at: point) { return true }
         if let notice = notices.reopen(at: point) {
             announce(notice)
             return true
@@ -255,7 +262,7 @@ final class PetRoster: NoticeBoard {
 
     /// 그 점에 누를 수 있는 물건(떨어진 물건, 구긴 알림)이 있는지
     func hasItem(at point: CGPoint) -> Bool {
-        finding.item(at: point) != nil || notices.crumple(at: point) != nil
+        finding.item(at: point) != nil || notices.crumple(at: point) != nil || raid.catchesClick(at: point)
     }
 
     /// 화면 좌표의 점 위에 있는 가장 앞쪽 펫
@@ -317,11 +324,25 @@ final class PetRoster: NoticeBoard {
             }
         }
         for projectile in projectiles where projectile.step(dt: dt) {
+            // 몬스터 몸에 닿은 무기는 피해를 줌 (몬스터가 없으면 난수를 쓰지 않음)
+            if raid.liveBoss != nil,
+               raid.absorbs(projectile.position, damage: planner.uniform(RaidCoordinator.throwDamage.lowerBound,
+                                                                         RaidCoordinator.throwDamage.upperBound)) { continue }
             if planner.chance(Self.hitRemarkChance) {
                 pet(withID: projectile.throwerID)?.say(projectile.missed ? Self.missText : Self.hitText, for: 1.0)
             }
         }
         projectiles.removeAll { $0.isFinished }
+    }
+
+    /// 몬스터를 쓰러뜨린 상: 그 모니터에 드문 물건 하나 (물건 줍기를 껐으면 없음)
+    private func rewardRaid(on screenID: UInt32, in world: World) {
+        let rares = ItemCatalog.all.filter { $0.rarity == .rare }
+        guard finding.isEnabled, !rares.isEmpty else { return }
+        let kind = rares[min(Int(planner.uniform(0, Double(rares.count))), rares.count - 1)]
+        if finding.drop(kind, in: world, pets: pets, screenID: screenID) != nil {
+            onEvent?("🎁 raid reward: \(kind.id)")
+        }
     }
 
     /// 확인받고 인사까지 마친 전령을 내보냄

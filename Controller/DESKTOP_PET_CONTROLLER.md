@@ -590,6 +590,26 @@
 - 메뉴 **Toss Old Notices / 오래 둔 알림 던지기**(기본 켜짐). 끄면 던지지 않고, 커짐·분주는 그대로.
 - 검사: `NoticePileChecks`(커짐 단계·자리 비움·분주·던지기·통화 중·끔·좌우 더미·다시 띄우기·거두기·던지기 전 클릭·전령·더미 자리와 상한).
 
+### 6.26 레이드: 몬스터 토벌 (`RaidCoordinator`, `RaidBoss`, `HealthGauge`, `RaidAttackBehavior`, `HitStop`, 2026-11-30 추가, 이슈 #6 2단계)
+- **시작**: 메뉴 **Raid ▸ Summon Monster / 레이드 ▸ 몬스터 소환**. 다음 틱에 사용자가 보고 있는 모니터(`DisplayFollowCoordinator.activeScreenID`)의 바닥에, 펫이 적은 쪽 화면 끝 밖에서 걸어 들어옴(1.5배 빠르기로 폭 25% 지점까지). 이미 있으면 하나만, 통화 중이면 나오지 않음(로그 `🤫`).
+- **몬스터** (`RaidBoss`): 펫이 아닌 따로 된 몸이라 다른 조율자(인사·탑·기차·자리 비키기)와 얽히지 않음. 창을 무시하고 모니터의 보이는 영역 아랫변을 걸음.
+  - 크기: 펫 크기 × 5, 몸 높이가 보이는 화면 높이의 40%를 넘지 않게 줄임.
+  - 체력: 기본 펫 한 마리당 50, 100~400(펫 수와 상관없이 30초 안팎).
+  - 오가기: 서 있기(1.5~3초)와 화면 안 아무 곳으로 걷기(45pt/s)를 번갈아. 6~9초마다 쿵(0.7초, 몸 높이 12%만큼 떠올랐다 내려옴) → 몸 곁(반폭 + 70pt) 바닥의 펫이 💫 하고 바깥으로 튕겨 나감.
+  - 맞으면 `HitStop`(펫과 같은 0.12초 멈춤·줄어드는 떨림)과 맞은 동작 0.36초.
+  - 끝: 체력 0이면 맞은 동작으로 1.4초 흐려지며 사라지고, 싸우던 펫이 🎉 깡충, 그 모니터에 드문 물건 하나(물건 줍기를 켰을 때). 90초가 지나면 가까운 끝으로 걸어 나가고, 통화가 시작되면 0.5초에 흐려짐.
+- **펫** (`RaidAttackBehavior`, 이름 `raiding`): 땅 위에서 쉬거나 걷거나 자던 기본 펫(알림을 든 펫·전령 제외)이 매 틱 끼어듦(자던 펫은 !).
+  - 몬스터 곁 자기 자리(몬스터 반폭 × 0.7 + 펫 반폭 + 펫마다 0~36pt)로 다가감(200pt보다 멀면 뜀). 발판 끝이면 떨어진 뒤 이어 감.
+  - 붙으면 75% 휘두르기(동작 프레임, 없으면 걷기로 돌진), 25% 무기 던지기. 0.3초에 닿음/놓음, 0.6초 동작 뒤 0.5~1.2초 쉼.
+  - 휘두르기 피해 2~4(`RaidCoordinator.strike`: 몬스터 멈춤·떨림, 때린 펫 0.05초 멈춤), 던진 무기는 몬스터 몸에 닿으면 1~3(`PetRoster.stepProjectiles` → `raid.absorbs`).
+  - 창 위에서 몬스터와 가로 500pt 안이거나, 벽에 막히거나, 10초 넘게 못 닿으면 그 자리에서 던짐. 몬스터가 사라지면 쉼.
+- **체력바** (`HealthGauge`, `HealthBarDrawing`): 몸 위 12pt, 높이 8pt, 몸 폭(최소 120pt). 어두운 바탕 위에 흰 띠, 그 위에 빨간 바. 맞으면 빨간 바는 바로 줄고, 흰 띠는 마지막으로 맞은 뒤 0.5초 기다렸다가 초당 최대 체력의 80%씩 따라 줄어듦.
+- **그리기**: `SceneComposer`가 `BossDrawing`(펫과 같은 발 맞춤·중심 보정 + 떨림·쿵 높이)과 체력바 사각형을 만듦. 맥 `ScreenStage.renderBoss`(몬스터는 펫 뒤 z -2, 바는 무기 앞 z 6), 윈도우 `OverlayStage` 층 `boss`·`healthBar`(`DotImageCache.block`을 늘림). 무대 계약 `PetStage.render(boss:)`.
+- **클릭으로 거들기**: 메뉴 **Raid ▸ Help With Clicks / 클릭으로 거들기**(기본 꺼짐). 켜면 살아 있는 몬스터 몸 위에서 마우스를 받고(`RaidBoss.takesClicks`, `PetRoster.hasItem(at:)`), 누를 때마다 피해 2. 그동안 몬스터 뒤의 창은 누를 수 없음.
+- **그림**: Ninja Adventure(CC0)의 `Actor/Boss/DemonCyclop`(50×50 칸, 대기 5·걷기 6·맞음 3). `Assets/Bosses/DemonCyclop.import.json` → `Assets/Bosses/DemonCyclop`(맞음은 `swing_attack` 칸). 펫 캐릭터 목록(`Assets/Skins`)에 들지 않음. `SkinFolder.bosses(besides:)`로 읽고, 맥은 `Assets` 통째로, 윈도우 zip은 `Assets/Bosses`를 따로 담음. `verify.sh`가 가져오기 설정과 일치를 확인.
+- 검사: `RaidChecks`(두 줄 체력·소환 크기와 상한·들어오는 쪽·통화 중·알림 든 펫 제외·토벌과 🎉·드문 물건·쿵·제한 시간·통화로 물러남·클릭 켜기/끄기·무기 명중·그림과 체력바).
+- 남은 것: 일정 알림 때 몬스터(이슈 #6 3단계, 기본 꺼짐, 맥만).
+
 ## 7. 스킨
 - 스킨은 `PetSkin<Frame>`: 프레임 목록·애니메이션 선택은 공통 코드, 그림 형식(`Frame`)과 PNG 읽기는 플랫폼이 정한다. 맥은 `MacSkin = PetSkin<SKTexture>`, `MacSpriteLoader`가 텍스처와 RGBA 픽셀(`SpritePixels`, 위쪽 줄부터)을 넘긴다.
 - 빈 프레임 제외 원칙: 시트를 자르며 생긴, 픽셀이 하나도 없는 프레임은 로드 단계에서 제외한다(`SpriteAlphaScanner`, 픽셀 배열만 봄). 제외 개수는 스킨 로드 로그에 남긴다.

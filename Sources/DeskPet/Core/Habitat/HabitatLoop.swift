@@ -82,7 +82,7 @@ final class HabitatLoop {
         roster.step(dt: dt, in: world, cursor: cursor, idleSeconds: senses.secondsSinceUserInput(), keyPresses: senses.newKeyPresses())
         if let held = roster.heldCursor { senses.moveCursor(to: held) }
         stage.render(roster.pets, projectiles: roster.projectiles, items: roster.finding.items, notes: roster.notices.crumples,
-                     discreet: roster.isQuiet)
+                     boss: roster.raid.boss, discreet: roster.isQuiet)
         let grabbable = gesture.isHolding || roster.pet(at: cursor) != nil || roster.hasItem(at: cursor)
         stage.routeMouse(at: cursor, toPets: grabbable)
     }

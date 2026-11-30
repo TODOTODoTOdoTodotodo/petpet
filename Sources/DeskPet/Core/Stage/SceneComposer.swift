@@ -5,6 +5,8 @@ struct Scene<Frame> {
     let pets: [PetDrawing<Frame>]
     let projectiles: [ProjectileDrawing]
     let items: [ItemDrawing]
+    /// 레이드 몬스터 (없으면 nil)
+    var boss: BossDrawing<Frame>? = nil
 }
 
 /// This object is responsible for turning the simulation into what to draw this tick, the same way on every platform:
@@ -17,31 +19,54 @@ final class SceneComposer<Frame> {
     static var sparkleLevel: Int { 5 }
 
     private let frames: (Pet) -> SpriteFrame<Frame>?
+    private let bossFrames: (RaidBoss) -> SpriteFrame<Frame>?
     /// 반짝임 위상용 시계
     private var clock: TimeInterval = 0
 
     /// frames: 펫의 지금 동작·방향·시간에 맞는 프레임 (없으면 그 펫은 그리지 않음)
-    init(frames: @escaping (Pet) -> SpriteFrame<Frame>?) {
+    /// bossFrames: 레이드 몬스터의 프레임 (없으면 몬스터를 그리지 않음)
+    init(frames: @escaping (Pet) -> SpriteFrame<Frame>?, bossFrames: @escaping (RaidBoss) -> SpriteFrame<Frame>? = { _ in nil }) {
         self.frames = frames
+        self.bossFrames = bossFrames
     }
 
     /// 스킨(`PetSkin<Frame>`)을 입은 펫을 그리는 기본 구성
     static func forSkins() -> SceneComposer<Frame> {
-        SceneComposer { pet in
+        SceneComposer(frames: { pet in
             (pet.appearance as? PetSkin<Frame>)?.sprite(for: pet.animation, facing: pet.displayFacing, elapsed: pet.animationElapsed)
-        }
+        }, bossFrames: { boss in
+            (boss.appearance as? PetSkin<Frame>)?.sprite(for: boss.animation, facing: boss.facing, elapsed: boss.animationElapsed)
+        })
     }
 
     /// notes: 구겨 던진 알림 더미 (물건처럼 그림). discreet: 통화 중이라 일정 제목을 숨기고 말풍선을 키우지 않을지.
     /// 한 번 부를 때마다 1/60초가 흐른 것으로 봄
+    /// boss: 레이드 몬스터 (펫 뒤에 그림)
     func compose(_ pets: [Pet], projectiles: [Projectile] = [], items: [DroppedItem] = [], notes: [CrumpledNotice] = [],
-                 discreet: Bool = false) -> Scene<Frame> {
+                 boss: RaidBoss? = nil, discreet: Bool = false) -> Scene<Frame> {
         clock += 1.0 / 60
         return Scene(
             pets: pets.compactMap { drawing(of: $0, discreet: discreet) },
             projectiles: projectiles.map(ProjectileDrawing.init),
-            items: items.filter(\.isOnScreen).map { ItemDrawing($0, clock: clock) } + notes.map(ItemDrawing.init)
+            items: items.filter(\.isOnScreen).map { ItemDrawing($0, clock: clock) } + notes.map(ItemDrawing.init),
+            boss: boss.flatMap(drawing(of:))
         )
+    }
+
+    /// 몬스터 그림: 펫과 같은 발 맞춤·중심 보정에 떨림·쿵 높이를 더하고, 머리 위에 체력바
+    private func drawing(of boss: RaidBoss) -> BossDrawing<Frame>? {
+        guard !boss.isGone, let frame = bossFrames(boss) else { return nil }
+        let side = Pet.frameSide * boss.scale
+        let body = boss.appearance.body
+        let centerShift = (body.centerX - Pet.frameSide / 2) * boss.scale * (frame.mirrored ? -1 : 1)
+        let rect = CGRect(x: boss.position.x - side / 2 - centerShift + boss.shakeOffset,
+                          y: boss.position.y + boss.lift - body.footInset * boss.scale, width: side, height: side)
+        let width = max(boss.bodyHalfWidth * 2, HealthBarDrawing.minimumWidth)
+        let bar = CGRect(x: boss.position.x - width / 2, y: boss.bodyRect.maxY + HealthBarDrawing.gap,
+                         width: width, height: HealthBarDrawing.height)
+        return BossDrawing(frame: frame, rect: rect, alpha: boss.opacity,
+                           health: HealthBarDrawing(rect: bar, health: CGFloat(boss.health.fraction),
+                                                    trailing: CGFloat(boss.health.trailingFraction), alpha: boss.opacity))
     }
 
     private func drawing(of pet: Pet, discreet: Bool) -> PetDrawing<Frame>? {

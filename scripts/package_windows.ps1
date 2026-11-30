@@ -63,6 +63,10 @@ $skins = Join-Path $stage 'Assets\Skins'
 New-Item -ItemType Directory -Force $skins | Out-Null
 Get-ChildItem 'Assets/Skins' -Directory | Where-Object { $private -notcontains $_.Name } |
     ForEach-Object { Copy-Item -Recurse $_.FullName $skins }
+# 레이드 몬스터 (펫 목록에 들지 않는 Assets/Bosses, 가져오기 설정 파일은 빼고)
+$bosses = Join-Path $stage 'Assets\Bosses'
+New-Item -ItemType Directory -Force $bosses | Out-Null
+Get-ChildItem 'Assets/Bosses' -Directory | ForEach-Object { Copy-Item -Recurse $_.FullName $bosses }
 Copy-Item 'LICENSE' $stage
 
 $zip = Join-Path $OutDir 'DeskPet-windows.zip'

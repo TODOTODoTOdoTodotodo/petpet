@@ -26,8 +26,14 @@ final class SkinLibrary<Frame> {
     }
 }
 
-/// This object is responsible for finding the Assets/Skins folder next to or inside the running app.
+/// This object is responsible for finding the Assets/Skins folder next to or inside the running app
+/// (and the raid monsters' Assets/Bosses folder beside it).
 enum SkinFolder {
+    /// 레이드 몬스터 스킨 폴더 (Assets/Skins 옆, 펫 캐릭터 목록에는 들지 않음)
+    static func bosses(besides skins: URL) -> URL {
+        skins.deletingLastPathComponent().appendingPathComponent("Bosses", isDirectory: true)
+    }
+
     /// 앱 번들 Resources → 실행 파일 옆(윈도우 zip 설치) → 실행 위치 순서로 Assets/Skins 탐색
     static func locate() -> URL {
         let fm = FileManager.default

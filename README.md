@@ -179,6 +179,8 @@ irm https://github.com/TODOTODoTOdoTodotodo/petpet/releases/latest/download/inst
 | 포인터 장난 | 펫이 포인터를 잠깐 들고 달아남 | 끔 |
 | 던지기 정확도 | 늘 명중 / 자주 명중 / 가끔 명중 / 엉망 (캐릭터마다 조금씩 다름) | 자주 명중 |
 | 휴식 알림 | 50분 연속 사용 시 기지개 🙆 | 끔 |
+| 레이드 ▸ 몬스터 소환 | 큰 몬스터가 나타나 펫들이 함께 토벌 (머리 위 체력바, 90초 뒤 떠남) | — |
+| 레이드 ▸ 클릭으로 거들기 | 몬스터를 눌러 피해 (켜면 그동안 몬스터 뒤의 창은 누를 수 없음) | 끔 |
 | 펫 크기 | 1.0x / 1.5x / 2.0x / 2.5x | 1.5x |
 | 불투명도 | 100% / 75% / 50% | 100% |
 | 일정 말풍선 | 캘린더·미리 알림 말풍선 | 켬 |
@@ -345,7 +347,7 @@ open DeskPet.app
 | NinjaFrog, MaskDude, PinkMan, VirtualGuy | "Pixel Adventure" by Pixel Frog — https://pixelfrog-assets.itch.io/pixel-adventure-1 | CC0 1.0 (출처 함께 표시) |
 | Foxy, Opossum, Froggy | "Sunny Land" by Luis Zuno (ansimuz) — https://ansimuz.itch.io/sunny-land-pixel-game-art | CC0 1.0 |
 | Elf, Wizard, Lizard, Dwarf, BigDemon | "16x16 DungeonTileset II" by 0x72 — https://0x72.itch.io/dungeontileset-ii | CC0 1.0 |
-| NinjaGreen, Skeleton, Samurai, Princess, Knight | "Ninja Adventure" by Pixel-boy and AAA — https://pixel-boy.itch.io/ninja-adventure-asset-pack | CC0 1.0 |
+| NinjaGreen, Skeleton, Samurai, Princess, Knight, DemonCyclop(레이드 몬스터) | "Ninja Adventure" by Pixel-boy and AAA — https://pixel-boy.itch.io/ninja-adventure-asset-pack | CC0 1.0 |
 | Nabi, Bolt | DeskPet 자체 제작 (SpriteForge) | MIT |
 
 - 물건·모자·무기 도트: DeskPet 자체 제작 (MIT)

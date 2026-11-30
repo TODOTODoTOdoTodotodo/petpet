@@ -54,6 +54,7 @@ final class AppMenu {
         roster.pranks.isEnabled = settings.cursorPranksEnabled
         roster.agents.isEnabled = settings.agentSignalsEnabled
         roster.notices.isEnabled = settings.tossesOldNotices
+        roster.raid.acceptsClicks = settings.monsterClicksEnabled
         roster.aim.accuracy = settings.throwAccuracy
     }
 
@@ -86,6 +87,10 @@ final class AppMenu {
                 .command(MenuText.accuracy(level, in: language), .throwAccuracy(level), checked: level == settings.throwAccuracy)
             }),
             .command(text(.breakReminders), .toggle(.workRhythm), checked: settings.workRhythmEnabled),
+            .submenu(text(.raid), [
+                .command(text(.summonMonster), .summonMonster),
+                .command(text(.monsterClicks), .toggle(.monsterClicks), checked: settings.monsterClicksEnabled),
+            ]),
             .separator,
             .submenu(text(.petSize), PetSettings.scales.map { scale in
                 .command(String(format: "%.1fx", Double(scale)), .scale(scale), checked: scale == settings.scale)
@@ -144,6 +149,9 @@ final class AppMenu {
         case .toggle(let toggle):
             flip(toggle)
             host?.settingChanged(command)
+        case .summonMonster:
+            roster.raid.summon()
+            return
         case .platform(let action):
             host?.run(action)
             return
@@ -182,6 +190,9 @@ final class AppMenu {
         case .tossNotices:
             settings.tossesOldNotices.toggle()
             roster.notices.isEnabled = settings.tossesOldNotices
+        case .monsterClicks:
+            settings.monsterClicksEnabled.toggle()
+            roster.raid.acceptsClicks = settings.monsterClicksEnabled
         case .schedules:
             settings.schedulesEnabled.toggle()
         case .scheduleTitles:

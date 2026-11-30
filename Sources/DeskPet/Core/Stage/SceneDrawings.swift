@@ -40,6 +40,43 @@ struct PetDrawing<Frame> {
     }
 }
 
+/// 한 무대에 그릴 레이드 몬스터 (전역 좌표)
+struct BossDrawing<Frame> {
+    let frame: SpriteFrame<Frame>
+    /// 스프라이트 칸의 전역 좌표 사각형 (떨림·쿵 높이 포함)
+    let rect: CGRect
+    let alpha: CGFloat
+    /// 머리 위 두 줄 체력바
+    let health: HealthBarDrawing
+}
+
+/// 두 줄 체력바: 어두운 바탕 위에 따라 줄어드는 흰 띠, 그 위에 바로 줄어드는 빨간 바
+struct HealthBarDrawing: Equatable {
+    /// 바 전체 사각형 (전역 좌표)
+    let rect: CGRect
+    /// 빨간 바·흰 띠 비율 (0~1)
+    let health: CGFloat
+    let trailing: CGFloat
+    let alpha: CGFloat
+
+    /// 바탕·흰 띠·빨간 바 색 (0xRRGGBB)
+    static let backColor: UInt32 = 0x2A1E24
+    static let trailColor: UInt32 = 0xFFFFFF
+    static let healthColor: UInt32 = 0xE0383A
+    /// 바 높이, 몸 위 간격, 가장 짧은 폭 (pt)
+    static let height: CGFloat = 8
+    static let gap: CGFloat = 12
+    static let minimumWidth: CGFloat = 120
+    /// 바탕 테두리 두께 (안쪽 바가 이만큼 들어감)
+    static let inset: CGFloat = 1.5
+
+    /// 안쪽 바 하나의 사각형 (fraction만큼 왼쪽부터)
+    func fill(_ fraction: CGFloat) -> CGRect {
+        let inner = rect.insetBy(dx: Self.inset, dy: Self.inset)
+        return CGRect(x: inner.minX, y: inner.minY, width: inner.width * min(max(fraction, 0), 1), height: inner.height)
+    }
+}
+
 /// 한 무대에 그릴 무기 하나 (전역 좌표)
 struct ProjectileDrawing {
     let id: String

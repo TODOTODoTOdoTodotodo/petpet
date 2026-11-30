@@ -40,6 +40,7 @@ struct CheckRunner {
         AgentSignalChecks.run(check)
         NoticePileChecks.run(check)
         HitStopChecks.run(check)
+        RaidChecks.run(check)
         HeadTrackerChecks.run(check, skinsDirectory: skins)
         AppMenuChecks.run(check, skinsDirectory: skins)
 

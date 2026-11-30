@@ -11,7 +11,7 @@ struct MenuIcon: Equatable {
 
 /// 메뉴바 메뉴의 켜고 끄는 항목
 enum MenuToggle: Equatable {
-    case skillJumps, followDisplay, quietDuringCalls, tiresWithUsage, agentSignals, dockVisits, tossNotices, typing, pointerPranks, workRhythm
+    case skillJumps, followDisplay, quietDuringCalls, tiresWithUsage, agentSignals, dockVisits, tossNotices, monsterClicks, typing, pointerPranks, workRhythm
     case schedules, scheduleTitles
 }
 
@@ -43,6 +43,8 @@ enum MenuCommand: Equatable {
     case throwAccuracy(ThrowAccuracy)
     case language(MenuLanguage)
     case toggle(MenuToggle)
+    /// 레이드 몬스터 내보내기
+    case summonMonster
     case platform(PlatformAction)
 }
 

@@ -63,6 +63,16 @@ enum AppMenuChecks {
         check.expect(tossOn && !settings.tossesOldNotices && !roster.notices.isEnabled
                      && menu.nodes().find(MenuText.tossNotices.text(in: .english))?.checked == false,
                      "오래 둔 알림 던지기: 기본 켜짐, 끄면 저장·펫 적용·체크 해제")
+        let clicksOff = !settings.monsterClicksEnabled && !roster.raid.acceptsClicks
+        let raidMenu = menu.nodes().find(MenuText.raid.text(in: .english))
+        menu.perform(.toggle(.monsterClicks))
+        check.expect(clicksOff && raidMenu != nil && settings.monsterClicksEnabled && roster.raid.acceptsClicks
+                     && menu.nodes().find(MenuText.monsterClicks.text(in: .english))?.checked == true,
+                     "레이드 ▸ 클릭으로 거들기: 기본 꺼짐, 켜면 저장·적용")
+        roster.raid.bossLook = { FakeAppearance() }
+        menu.perform(.summonMonster)
+        roster.step(dt: Sim.dt, in: world, cursor: nil)
+        check.expect(roster.raid.boss != nil, "레이드 ▸ 몬스터 소환")
         menu.perform(.scale(2.0))
         check.expect(settings.scale == 2.0 && roster.residents.allSatisfy { $0.scale == 2.0 }, "크기 바꾸면 펫도 바뀜")
         menu.perform(.chase(PointerChase.key))

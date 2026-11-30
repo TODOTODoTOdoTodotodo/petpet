@@ -73,7 +73,7 @@ private/
 │   │   ├── Pet/
 │   │   │   ├── Pet.swift              # 펫 몸(발 위치·방향·딛는 면), 현재 행동, 말풍선, 클릭·알림 수신
 │   │   │   ├── PetBehavior.swift      # 행동 프로토콜(클릭·알림 반응 포함), 땅 위 공통 반응, 물리 상수
-│   │   │   ├── Behaviors/             # Idle, Walk, Climb, Airborne, Act, Dragged, Sleep, Glance(인사·돌아보기·구경), SkillLeap, Peek(최대화 창 거꾸로 빼꼼), ScreenHop(모니터 건너가기), Pounce·Throw(포인터에 뛰어오르기·무기 던지기, 정확도는 ThrowAim), CeilingWalk(창 아랫면 거꾸로 다니기), Tower(탑 맨 아래·머리로 뛰기·머리 위에 서기), Challenge(길 막은 펫에게 ⚔️ 결투 걸기), Entrance(메뉴바 밑에서 보는 창 위로 등장), Drumming(타이핑 따라 두드리기), Train(기관차·뒤 칸), CursorCarry(포인터 들고 달아나기), Fetch(물건 주우러 가기), Spin(Lv.2 한 바퀴), Visit(끝난 앱의 Dock 아이콘으로 가서 두드리기), TossNotice(오래 둔 알림 구겨 던지기)
+│   │   │   ├── Behaviors/             # Idle, Walk, Climb, Airborne, Act, Dragged, Sleep, Glance(인사·돌아보기·구경), SkillLeap, Peek(최대화 창 거꾸로 빼꼼), ScreenHop(모니터 건너가기), Pounce·Throw(포인터에 뛰어오르기·무기 던지기, 정확도는 ThrowAim), CeilingWalk(창 아랫면 거꾸로 다니기), Tower(탑 맨 아래·머리로 뛰기·머리 위에 서기), Challenge(길 막은 펫에게 ⚔️ 결투 걸기), Entrance(메뉴바 밑에서 보는 창 위로 등장), Drumming(타이핑 따라 두드리기), Train(기관차·뒤 칸), CursorCarry(포인터 들고 달아나기), Fetch(물건 주우러 가기), Spin(Lv.2 한 바퀴), Visit(끝난 앱의 Dock 아이콘으로 가서 두드리기), TossNotice(오래 둔 알림 구겨 던지기), RaidAttack(레이드 몬스터에 다가가 휘두르기·던지기)
 │   │   │   ├── BehaviorPlanner.swift  # 다음 행동 선택(잠, 커서·친구 따라가기 포함), 등반 판단
 │   │   │   ├── PetRoster.swift        # 펫 목록 소유, 진행, 일정마다 펫 배정(전령 등장·퇴장), 화면 밖 펫 복귀
 │   │   │   ├── PetSocialCoordinator.swift # 펫끼리 마주치면 인사, 티격태격 대결(25%), 또는 올라타기 (짝별 20초 간격)
@@ -96,7 +96,12 @@ private/
 │   │   │   ├── Speech.swift           # 말풍선(잡담·알림)·앱 아이콘 배지(SpeechBadge)와 반응 문구
 │   │   │   ├── NoticePileCoordinator.swift # 오래 둔 알림을 구겨 바닥 끝 더미로(CrumpledNotice), 누르면 다시 알림, 거두면 치움
 │   │   │   ├── AgentSignalCoordinator.swift # AI 신호 → 앱 아이콘 말풍선(끝남 ✅·기다림 ✋·한도 💤), 끝난 앱 Dock 아이콘·창 찾아가기, ✋ 거두기, 클릭 시 앱 앞으로
+│   │   │   ├── HitStop.swift          # 타격 멈춤(맞은 쪽 0.12초·때린 쪽 0.05초)과 줄어드는 떨림, 펫·몬스터 공용
 │   │   │   └── RandomSource.swift     # 난수 주입 (검증용 고정 시드)
+│   │   ├── Raid/
+│   │   │   ├── RaidCoordinator.swift  # 몬스터 소환·펫 끼우기·피해·쿵·이김(🎉·드문 물건)·시간 다 됨·통화로 물러남
+│   │   │   ├── RaidBoss.swift         # 몬스터 몸: 걸어 들어오기·오가기·쿵·맞음·쓰러짐·떠남
+│   │   │   └── HealthGauge.swift      # 두 줄 체력 (빨간 값 바로, 흰 띠 0.5초 뒤 따라감)
 │   │   ├── Collection/
 │   │   │   ├── ItemCatalog.swift      # 물건 12종(계절 2종): 이름(영·한), 8×8 도트, 비중, 나오는 달
 │   │   │   ├── HatCatalog.swift       # 모자 8종(도트·조건)과 모자 자리 계산(HatPlacement)
@@ -237,6 +242,11 @@ private/
 * 윈도우: 훅이 Git Bash에서 돌아 `$PPID`가 윈도우 번호가 아니라서, README 윈도우 줄은 `/proc/$$/winpid`(bash 자신)를 적고 파일이 읽힐 때까지 최대 0.3초 기다린다. 윈도우판은 받는 함을 틱에서 0.1초마다 보고, 그 사이 bash → Claude → 셸 → 터미널로 올라가 창 있는 첫 프로세스를 찾는다. 작업 표시줄 아이콘 찾아가기는 없고(메뉴에도 안 보임) 창으로 도약한다.
 * 할당량 파일을 넓히지 않고 신호로 간 이유: 할당량은 요금제마다 뜻이 다르고, 데스크톱 앱·웹에서는 남지 않으며, 다른 도구의 내부 기록(대화 포함)을 읽어야 해서.
 
+### 레이드 참고
+* 메뉴 **Raid ▸ Summon Monster**로 보고 있는 모니터 바닥에 큰 몬스터(DemonCyclop, 펫의 5배, 화면 높이 40% 이하)가 걸어 들어온다. 한가한 펫이 모두 달려가 휘두르고 던진다(로그 `👹 monster summoned`, 행동 `raiding`). 몬스터 머리 위 두 줄 체력바, 가끔 쿵 해서 곁의 펫을 날림.
+* 쓰러뜨리면 🎉와 드문 물건 하나(`🏆`, `🎁 raid reward`). 90초가 지나면 떠나고, 통화가 시작되면 바로 사라진다. **Help With Clicks**(기본 꺼짐)를 켜면 몬스터를 눌러 거들 수 있지만 그동안 그 뒤의 창은 누를 수 없다.
+* 몬스터 그림은 `Assets/Bosses`(펫 목록과 별개). 새 몬스터는 `.import.json`을 그 폴더에 두고 `swift run SpriteForge import Assets/Bosses/<이름>.import.json --out Assets/Bosses/<이름>`.
+
 ### 쫓아다니기 참고
 * 메뉴 **Chase ▸ Mouse Pointer**를 고르면 펫들이 활성 창 대신 마우스 포인터를 쫓는다. 포인터 아래 바닥으로 걸어오고(멀면 뜀), 포인터를 창 윗변 위에 0.6초 두면 그 창으로 도약하며, 메뉴바에 두면 최대화 창에서 빼꼼한다. 포인터 곁에 오면 대부분 그 자리에서 바라본다. 포인터가 머리 위 높은 곳이면 뛰어올라 닿으려 하고(닿으면 ✨), 못 닿으면 캐릭터별 무기(몽둥이·불꽃·칼·돌멩이)를 던진다(로그 `🎯 ... threw`).
 * 포인터가 다른 모니터에 5초 머물면 나머지 펫도 그 모니터로 건너온다. 앱 반응(돌아보기·💬 등 한마디)은 모드와 상관없이 실제로 보는 창 기준. 기본은 **Active Window**.
@@ -354,7 +364,7 @@ tail -f ~/Library/Logs/DeskPet/pet_debug.log
 * NinjaFrog·MaskDude·PinkMan·VirtualGuy: "Pixel Adventure" by Pixel Frog — https://pixelfrog-assets.itch.io/pixel-adventure-1 (CC0 1.0, 제작자의 OpenGameArt 게시본은 CC-BY 4.0이라 출처를 함께 표시)
 * Foxy·Opossum·Froggy: "Sunny Land" by Luis Zuno (ansimuz) — https://ansimuz.itch.io/sunny-land-pixel-game-art (CC0 1.0, 팩 안 `public-license.pdf`로도 확인)
 * Elf·Wizard·Lizard·Dwarf·BigDemon: "16x16 DungeonTileset II" by 0x72 — https://0x72.itch.io/dungeontileset-ii (CC0 1.0)
-* NinjaGreen·Skeleton·Samurai·Princess·Knight: "Ninja Adventure" by Pixel-boy and AAA — https://pixel-boy.itch.io/ninja-adventure-asset-pack (CC0 1.0, 팩의 `LICENSE.txt`를 `Assets/Sources/NinjaAdventure/`에 복사)
+* NinjaGreen·Skeleton·Samurai·Princess·Knight·DemonCyclop(레이드 몬스터): "Ninja Adventure" by Pixel-boy and AAA — https://pixel-boy.itch.io/ninja-adventure-asset-pack (CC0 1.0, 팩의 `LICENSE.txt`를 `Assets/Sources/NinjaAdventure/`에 복사)
 
 ### 5.2 직접 넣기 (기존 시트·외부 도구)
 

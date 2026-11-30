@@ -73,13 +73,15 @@ for recipe in Assets/Rigs/*.hang.json; do
     fi
 done
 
-# 남의 시트로 만든 스킨이 가져오기 설정(.import.json)과 일치하는지 확인
-for recipe in Assets/Rigs/*.import.json; do
+# 남의 시트로 만든 스킨이 가져오기 설정(.import.json)과 일치하는지 확인 (펫은 Rigs→Skins, 레이드 몬스터는 Bosses 안)
+for recipe in Assets/Rigs/*.import.json Assets/Bosses/*.import.json; do
     [ -e "$recipe" ] || continue
     name="$(basename "$recipe" .import.json)"
+    skin="Assets/Skins/$name"
+    case "$recipe" in Assets/Bosses/*) skin="Assets/Bosses/$name" ;; esac
     rm -rf "$OUT_DIR/import/$name"
     "$FORGE" import "$recipe" --out "$OUT_DIR/import/$name" > /dev/null
-    if diff -r "$OUT_DIR/import/$name" "Assets/Skins/$name" > /dev/null; then
+    if diff -r "$OUT_DIR/import/$name" "$skin" > /dev/null; then
         echo "  ✓ $name: 스킨이 가져오기 설정과 일치"
     else
         echo "  ✗ $name: 스킨이 설정과 다름. swift run SpriteForge import $recipe 로 다시 만들 것"

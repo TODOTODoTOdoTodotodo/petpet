@@ -32,23 +32,28 @@ final class OverlayStage: PetStage {
         }
     }
 
-    func render(_ pets: [Pet], projectiles: [Projectile], items: [DroppedItem], notes: [CrumpledNotice], discreet: Bool) {
-        let scene = composer.compose(pets, projectiles: projectiles, items: items, notes: notes, discreet: discreet)
+    func render(_ pets: [Pet], projectiles: [Projectile], items: [DroppedItem], notes: [CrumpledNotice], boss: RaidBoss?,
+                discreet: Bool) {
+        let scene = composer.compose(pets, projectiles: projectiles, items: items, notes: notes, boss: boss, discreet: discreet)
         effects.step(scene)
         lastDrawings = scene.pets.count
         let sparks = effects.sparks
         // 레이어드 창은 투명 픽셀의 클릭을 넘기므로, 다리 사이처럼 빈 곳도 잡히게 잡기 영역을 칠함 (맥 무대와 같은 판정)
         let grabAreas = pets.filter(\.isTangible).map(\.grabRect).filter { !$0.isNull } + items.filter(\.isResting).map(\.hitRect)
             + notes.filter { !$0.isFlying }.map(\.hitRect)
+            + (boss.flatMap { $0.takesClicks && $0.isAlive ? [$0.bodyRect] : nil } ?? [])
         for (area, overlay) in screens {
             var layers = Layers(stage: self, origin: overlay.origin, bounds: overlay.canvas.bounds)
             layers.sparks(sparks.filter { !$0.front })
+            // 레이드 몬스터는 펫 뒤, 체력바는 무기 앞
+            if let boss = scene.boss { layers.boss(boss) }
             scene.pets.forEach { layers.body($0) }
             scene.pets.forEach { layers.hat($0) }
             scene.pets.forEach { layers.held($0) }
             scene.items.forEach { layers.item($0) }
             layers.sparks(sparks.filter(\.front))
             scene.projectiles.forEach { layers.projectile($0) }
+            if let boss = scene.boss { layers.healthBar(boss.health) }
             // 말풍선은 꼬리 지점이 있는 모니터 한 곳에만, 그 모니터 너비 안에
             for pet in scene.pets where area.frame.contains(pet.speechAnchor) {
                 layers.bubble(pet, within: area.frame.minX...area.frame.maxX)
@@ -148,6 +153,21 @@ final class OverlayStage: PetStage {
             }
             add(OverlaySprite(image: pet.frame.texture.image, box: box(rect), mirrored: pet.frame.mirrored, flipped: pet.upsideDown,
                               visibleShare: pet.rotation == 0 ? shown : 1, alpha: pet.alpha, rotation: pet.rotation), as: "pets")
+        }
+
+        /// 레이드 몬스터 (펫과 같은 프레임 그림을 크게)
+        mutating func boss(_ boss: BossDrawing<WinSprite>) {
+            add(OverlaySprite(image: boss.frame.texture.image, box: box(boss.rect), mirrored: boss.frame.mirrored, alpha: boss.alpha),
+                as: "boss")
+        }
+
+        /// 두 줄 체력바: 바탕, 따라 줄어드는 흰 띠, 바로 줄어드는 빨간 바
+        mutating func healthBar(_ bar: HealthBarDrawing) {
+            let layers = [(bar.rect, HealthBarDrawing.backColor, 0.85), (bar.fill(bar.trailing), HealthBarDrawing.trailColor, 1.0),
+                          (bar.fill(bar.health), HealthBarDrawing.healthColor, 1.0)]
+            for (rect, rgb, alpha) in layers where rect.width > 0 {
+                add(OverlaySprite(image: stage.art.block(rgb: rgb), box: box(rect), alpha: bar.alpha * CGFloat(alpha)), as: "healthBar")
+            }
         }
 
         /// 머리 위 모자. 숨쉬기로 몸이 줄면 같이 내려오고, 창 윗변 뒤로 숨은 부분은 잘림

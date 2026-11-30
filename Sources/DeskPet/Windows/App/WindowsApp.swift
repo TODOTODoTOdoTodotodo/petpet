@@ -51,6 +51,8 @@ final class WindowsApp {
     private let options: LaunchOptions
     private let settings = PetSettings(store: JSONFileSettingsStore(fileURL: WindowsPaths.settingsFile))
     private let library: SkinLibrary<WinSprite>
+    /// 레이드 몬스터 스킨 (Assets/Bosses)
+    private let bosses: SkinLibrary<WinSprite>
     private let skinsDirectory: URL
     private let roster = PetRoster()
     private let desktop = WindowsDesktop()
@@ -86,6 +88,7 @@ final class WindowsApp {
         self.options = options
         skinsDirectory = SkinFolder.locate()
         library = SkinLibrary(directory: skinsDirectory, loader: WinSprite.load)
+        bosses = SkinLibrary(directory: SkinFolder.bosses(besides: skinsDirectory), loader: WinSprite.load)
         keys = RawKeyCounter(window: window)
         senses = WindowsHostSenses(keys: keys)
         loop = HabitatLoop(roster: roster, desktop: desktop, senses: senses, stage: stage)
@@ -104,6 +107,9 @@ final class WindowsApp {
         roster.onEvent = log
         roster.agents.onEvent = log
         roster.notices.onEvent = log
+        roster.raid.onEvent = log
+        log("👹 Loaded monsters: \(bosses.names.joined(separator: ", "))")
+        roster.raid.bossLook = { [weak self] in self?.bosses.skins[RaidCoordinator.bossName] ?? self?.bosses.skins.values.first }
         roster.agents.onBringForward = { [unowned self] app in
             let done = self.agentHosts.bringForward(app)
             self.broughtForward.asked += 1

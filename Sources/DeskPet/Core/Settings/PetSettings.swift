@@ -77,6 +77,12 @@ final class PetSettings {
         set { store.set(flag: newValue, forKey: "agentSignalsEnabled") }
     }
 
+    /// 레이드 몬스터를 눌러 거들기 (켜면 몬스터 뒤의 창은 레이드 동안 누를 수 없음, 기본 꺼짐)
+    var monsterClicksEnabled: Bool {
+        get { store.flag(forKey: "monsterClicksEnabled") ?? false }
+        set { store.set(flag: newValue, forKey: "monsterClicksEnabled") }
+    }
+
     /// 오래 확인하지 않은 알림을 펫이 구겨 바닥 더미에 던짐 (누르면 다시 띄움, 기본 켜짐)
     var tossesOldNotices: Bool {
         get { store.flag(forKey: "tossesOldNotices") ?? true }

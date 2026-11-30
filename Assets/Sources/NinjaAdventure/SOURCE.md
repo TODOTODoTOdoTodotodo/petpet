@@ -6,4 +6,5 @@
 - 여기에는 DeskPet이 쓰는 캐릭터의 동작 PNG만 둠. 시트는 열 = 방향(아래·위·왼쪽·오른쪽), 줄 = 프레임
   - NinjaGreen: 새 애니메이션 세트(`CharacterAnimated`, 32x32 칸에 16px 캐릭터, 오르기·공격 포함)
   - Skeleton·Samurai·Princess·Knight: 기본 세트(`Character/*/SeparateAnim`, 16x16 칸)
+  - DemonCyclop (2026-11-30, 레이드 몬스터): `Actor/Boss/DemonCyclop`의 `Idle.png`(5)·`Walk.png`(6)·`Hit.png`(3), 50x50 칸 가로 줄. 정면 그림이라 방향 반전 없이 씀. 스킨은 `Assets/Bosses/DemonCyclop.import.json`으로 `Assets/Bosses/DemonCyclop`에 만듦(맞음 동작은 `swing_attack` 칸). 같은 팩 zip(사용자가 2026-11-18 받은 것)에서 꺼냄
 - 위에서 내려다보는 그림이라 왼쪽을 보는 열만 쓰고 2배로 키움. 오르기·매달리기는 뒷모습 열. 스킨은 `Assets/Rigs/<이름>.import.json`으로 `SpriteForge import`가 만듦

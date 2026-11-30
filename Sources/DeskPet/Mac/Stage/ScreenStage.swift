@@ -1,7 +1,7 @@
 import AppKit
 import SpriteKit
 
-/// This object is responsible for drawing the pets that overlap one display,
+/// This object is responsible for drawing the pets (and a raid monster with its health bar) that overlap one display,
 /// on a transparent panel that floats above other windows on every Space and lets clicks pass through.
 final class ScreenStage {
     let area: ScreenArea
@@ -18,6 +18,9 @@ final class ScreenStage {
     /// 펫별 다음 발자국까지 남은 시간
     private var stepClock: [String: TimeInterval] = [:]
     private var glints: [String: SKSpriteNode] = [:]
+    /// 레이드 몬스터 (펫 뒤)와 체력바 세 겹 (바탕·흰 띠·빨간 바, 펫 앞)
+    private var bossNode: SKSpriteNode?
+    private var barNodes: [SKSpriteNode] = []
 
     init(area: ScreenArea) {
         self.area = area
@@ -69,7 +72,9 @@ final class ScreenStage {
     }
 
     /// 이 모니터에 걸친 펫과 무기만 그림. 위치는 화면 픽셀 격자에 맞춤
-    func render(_ drawings: [MacPetDrawing], projectiles: [ProjectileDrawing] = [], items: [ItemDrawing] = []) {
+    func render(_ drawings: [MacPetDrawing], projectiles: [ProjectileDrawing] = [], items: [ItemDrawing] = [],
+                boss: BossDrawing<SKTexture>? = nil) {
+        renderBoss(boss)
         renderProjectiles(projectiles)
         renderItems(items)
         let visible = drawings.filter { $0.rect.intersects(area.frame) }
@@ -111,6 +116,48 @@ final class ScreenStage {
         renderFootsteps(drawings)
         renderBubbles(drawings)
         renderTrails(drawings)
+    }
+
+    /// 레이드 몬스터와 머리 위 두 줄 체력바. 이 모니터에 걸치지 않으면 숨김
+    private func renderBoss(_ drawing: BossDrawing<SKTexture>?) {
+        guard let drawing, drawing.rect.intersects(area.frame) || drawing.health.rect.intersects(area.frame) else {
+            bossNode?.isHidden = true
+            barNodes.forEach { $0.isHidden = true }
+            return
+        }
+        let node = bossNode ?? {
+            let node = SKSpriteNode()
+            node.anchorPoint = CGPoint(x: 0.5, y: 0)
+            node.zPosition = -2
+            scene.addChild(node)
+            bossNode = node
+            return node
+        }()
+        node.isHidden = false
+        drawing.frame.texture.filteringMode = .nearest
+        node.texture = drawing.frame.texture
+        node.size = drawing.rect.size
+        node.xScale = drawing.frame.mirrored ? -1 : 1
+        node.alpha = drawing.alpha
+        node.position = CGPoint(x: snap(drawing.rect.midX - area.frame.minX), y: snap(drawing.rect.minY - area.frame.minY))
+
+        if barNodes.isEmpty {
+            barNodes = [HealthBarDrawing.backColor, HealthBarDrawing.trailColor, HealthBarDrawing.healthColor].enumerated().map { index, rgb in
+                let bar = SKSpriteNode(color: NSColor(red: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255,
+                                                      blue: CGFloat(rgb & 0xFF) / 255, alpha: 1), size: .zero)
+                bar.anchorPoint = .zero
+                bar.zPosition = 6 + CGFloat(index) * 0.1
+                scene.addChild(bar)
+                return bar
+            }
+        }
+        let bar = drawing.health
+        for (node, rect) in zip(barNodes, [bar.rect, bar.fill(bar.trailing), bar.fill(bar.health)]) {
+            node.isHidden = rect.width <= 0
+            node.size = rect.size
+            node.alpha = bar.alpha * (node === barNodes[0] ? 0.85 : 1)
+            node.position = CGPoint(x: snap(rect.minX - area.frame.minX), y: snap(rect.minY - area.frame.minY))
+        }
     }
 
     /// 펫 머리 위 모자. 숨쉬기로 몸이 줄면 같이 내려오고, 창 윗변 뒤로 숨은 부분은 잘림

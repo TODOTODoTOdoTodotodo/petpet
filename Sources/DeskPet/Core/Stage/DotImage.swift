@@ -83,6 +83,11 @@ final class DotImageCache {
         return cached("dot.\(stepped)") { dot.tinted(stepped, by: 1) }
     }
 
+    /// 한 색으로 꽉 찬 한 점 (체력바처럼 늘려 쓰는 사각형)
+    func block(rgb: UInt32) -> PremultipliedImage {
+        cached("block.\(rgb)") { PremultipliedImage(rows: ["#"], palette: ["#": rgb]) }
+    }
+
     private func cached(_ name: String, _ make: () -> PremultipliedImage) -> PremultipliedImage {
         if let image = images[name] { return image }
         let image = make()

@@ -122,11 +122,8 @@ final class Pet {
     private var pokeTimes: [TimeInterval] = []
     /// 던졌지만 아직 무대(PetRoster)에 넘기지 않은 무기
     private var thrown: [ThrowRequest] = []
-    /// 타격 멈춤 남은 시간
-    private var hitStopLeft: TimeInterval = 0
-    /// 떨림 전체 시간과 지난 시간 (0이면 떨지 않음)
-    private var shakeLength: TimeInterval = 0
-    private var shakeAge: TimeInterval = 0
+    /// 맞거나 때린 뒤의 멈춤과 떨림
+    private var hitStop = HitStop()
     /// 행동 전환 알림 (이전 이름, 새 이름)
     var onBehaviorChange: ((Pet, String, String) -> Void)?
 
@@ -203,13 +200,10 @@ final class Pet {
             speech = current.remaining > 0 ? current : nil
         }
         // 타격 멈춤: 동작·애니메이션을 멈추고 떨림만 진행 (대결 시계 같은 공유 시간은 행동이 따로 셈)
-        if hitStopLeft > 0 {
-            hitStopLeft = max(hitStopLeft - dt, 0)
-            shakeAge += dt
+        if hitStop.advance(dt) {
             behavior.whileFrozen(self, dt: dt)
             return
         }
-        shakeLength = 0
         animationElapsed += dt * behavior.animationSpeed
         if let next = behavior.step(self, in: world, context: context, dt: dt) {
             switchTo(next)
@@ -220,33 +214,25 @@ final class Pet {
 
     /// 맞음: 잠깐 멈추고 그동안 옆으로 떨림 (떨림은 점점 줄어듦)
     func struck() {
-        hitStopLeft = max(hitStopLeft, Self.struckStop)
-        shakeLength = Self.struckStop
-        shakeAge = 0
+        hitStop.struck()
     }
 
     /// 때림: 아주 잠깐 멈춤 (떨지 않음)
     func landedHit() {
-        hitStopLeft = max(hitStopLeft, Self.strikerStop)
+        hitStop.landedHit()
     }
 
     /// 타격 멈춤 중인지
-    var isFrozen: Bool { hitStopLeft > 0 }
+    var isFrozen: Bool { hitStop.isActive }
 
     /// 이번 순간 그림을 옆으로 옮길 거리 (맞은 뒤 멈춘 동안만, 0.02초마다 좌우가 바뀌며 줄어듦)
-    var shakeOffset: CGFloat {
-        guard shakeLength > 0, shakeAge < shakeLength else { return 0 }
-        let fade = CGFloat(1 - shakeAge / shakeLength)
-        let side: CGFloat = Int(shakeAge / Self.shakeFlip) % 2 == 0 ? 1 : -1
-        return side * Self.shakeAmplitude * motionScale * fade
-    }
+    var shakeOffset: CGFloat { hitStop.offset(motionScale: motionScale) }
 
     /// 맞은 쪽·때린 쪽이 멈추는 시간
-    static let struckStop: TimeInterval = 0.12
-    static let strikerStop: TimeInterval = 0.05
-    /// 떨림 처음 폭 (크기 1.5배 기준 pt)과 좌우가 바뀌는 간격
-    static let shakeAmplitude: CGFloat = 3
-    static let shakeFlip: TimeInterval = 0.02
+    static var struckStop: TimeInterval { HitStop.struckStop }
+    static var strikerStop: TimeInterval { HitStop.strikerStop }
+    /// 떨림 처음 폭 (크기 1.5배 기준 pt)
+    static var shakeAmplitude: CGFloat { HitStop.shakeAmplitude }
 
     // MARK: - Throwing
 
