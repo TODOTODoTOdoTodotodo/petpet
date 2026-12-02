@@ -32,6 +32,7 @@ enum MenuText: CaseIterable {
     case scheduleBubbles, hideScheduleTitles, tossNotices, allowCalendarAccess
     case raid, summonMonster, monsterClicks, monsterOnSchedules
     case openDebugLog, quit
+    case checkForUpdates, updateCheck, download, later, upToDate, updateFailed, updateFailedMessage, ok
     case usageNone, usageReset
     case pets, addPet, addAnotherPet, removePet, allPetsAs, removeThisPet
     case collection, unknownItem, resetCollection, resetTitle, resetMessage, resetConfirm, cancel
@@ -77,6 +78,17 @@ enum MenuText: CaseIterable {
         language == .korean ? "Lv.\(level) 펫을 뺄까요?" : "Remove this Lv.\(level) pet?"
     }
 
+    /// 새 판 알림 제목
+    static func newVersionTitle(_ version: String, in language: MenuLanguage) -> String {
+        language == .korean ? "새 버전 \(version) 출시" : "DeskPet \(version) is out"
+    }
+
+    /// 새 판 알림 내용 (윈도우는 단추 이름을 못 바꿔 확인이 내려받기임을 적음)
+    static func newVersionMessage(current: String, latest: String, in language: MenuLanguage) -> String {
+        language == .korean ? "지금 \(current) → 새 \(latest)\n확인: 내려받기 페이지 열기"
+            : "You have \(current), the new one is \(latest).\nOK opens the download page."
+    }
+
     /// 사용량 요약을 넣은 Claude 사용량 항목
     static func tireWithUsage(_ summary: String, in language: MenuLanguage) -> String {
         "\(MenuText.tireWithUsage.text(in: language)) (\(summary))"
@@ -112,6 +124,14 @@ enum MenuText: CaseIterable {
         case .allowCalendarAccess: ("Allow Calendar Access…", "캘린더 접근 허용…")
         case .openDebugLog: ("Open Debug Log", "디버그 로그 열기")
         case .quit: ("Quit DeskPet", "DeskPet 종료")
+        case .checkForUpdates: ("Check for Updates…", "업데이트 확인…")
+        case .updateCheck: ("Check for Updates at Launch", "실행 시 업데이트 확인")
+        case .download: ("Download", "내려받기")
+        case .later: ("Later", "나중에")
+        case .upToDate: ("You're up to date!", "최신 버전입니다!")
+        case .updateFailed: ("Couldn't check for updates", "업데이트 확인 실패")
+        case .updateFailedMessage: ("Check the internet connection.", "인터넷 연결 확인")
+        case .ok: ("OK", "확인")
         case .usageNone: ("none", "없음")
         case .usageReset: ("reset", "초기화됨")
         case .pets: ("Pets", "펫 목록")

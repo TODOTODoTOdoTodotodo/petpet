@@ -95,6 +95,12 @@ final class PetSettings {
         set { store.set(flag: newValue, forKey: "tossesOldNotices") }
     }
 
+    /// 실행할 때 GitHub에 새 판이 있는지 한 번 물어봄 (기본 켜짐)
+    var checksUpdatesAtLaunch: Bool {
+        get { store.flag(forKey: "checksUpdatesAtLaunch") ?? true }
+        set { store.set(flag: newValue, forKey: "checksUpdatesAtLaunch") }
+    }
+
     /// AI 작업이 끝나면 펫이 그 앱의 Dock 아이콘으로 걸어감 (맥은 손쉬운 사용 권한 필요, 기본 꺼짐)
     var visitsDockIcons: Bool {
         get { store.flag(forKey: "visitsDockIcons") ?? false }

@@ -113,7 +113,7 @@ final class TrayMenu {
     }
 }
 
-/// This object is responsible for the dialogs a menu choice needs on Windows: confirmations as message boxes,
+/// This object is responsible for the dialogs a menu choice needs on Windows: confirmations and notices as message boxes,
 /// and short text entry (naming a pet) in a `TextPrompt` that keeps the pets moving while it is open.
 final class WindowsMenuDialogs: MenuDialogs {
     private let host: HWND
@@ -128,5 +128,9 @@ final class WindowsMenuDialogs: MenuDialogs {
 
     func askText(title: String, message: String, initial: String, save: String, cancel: String) -> String? {
         TextPrompt.ask(title: title, message: message, initial: initial, save: save, cancel: cancel, host: host)
+    }
+
+    func inform(title: String, message: String, ok: String) {
+        _ = MessageBoxW(nil, message.wide, title.wide, UINT(MB_OK) | UINT(MB_ICONINFORMATION) | UINT(MB_TOPMOST))
     }
 }

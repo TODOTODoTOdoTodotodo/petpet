@@ -154,10 +154,20 @@ final class ScriptedDialogs: MenuDialogs {
 
     func confirm(title: String, message: String, confirm: String, cancel: String) -> Bool {
         confirms += 1
+        lastConfirm = (title, message)
         return answer
     }
 
     func askText(title: String, message: String, initial: String, save: String, cancel: String) -> String? { typed }
+
+    /// 알림 창 제목과 내용
+    private(set) var notices: [(title: String, message: String)] = []
+    /// 마지막 확인 창 제목과 내용
+    private(set) var lastConfirm: (title: String, message: String)?
+
+    func inform(title: String, message: String, ok: String) {
+        notices.append((title, message))
+    }
 }
 
 /// This object is responsible for standing in for the shell behind the status menu in checks.

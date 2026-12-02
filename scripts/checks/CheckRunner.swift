@@ -38,6 +38,7 @@ struct CheckRunner {
         StageArtChecks.run(check)
         ThrowAimChecks.run(check)
         AgentSignalChecks.run(check)
+        UpdateChecks.run(check)
         NoticePileChecks.run(check)
         HitStopChecks.run(check)
         RaidChecks.run(check)

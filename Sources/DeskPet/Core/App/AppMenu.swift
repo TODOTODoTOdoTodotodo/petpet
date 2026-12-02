@@ -23,7 +23,7 @@ extension AppMenuHost {
 }
 
 /// This object is responsible for the status menu (macOS menu bar 👾, Windows tray) as data: pets, collection,
-/// toggles, size, opacity, schedules, log, language and quit, in one fixed order, and for carrying out a chosen
+/// toggles, size, opacity, schedules, log, update check, language and quit, in one fixed order, and for carrying out a chosen
 /// command — saving the setting, applying it to the pets, passing pet and collection choices to their owners,
 /// and telling the shell what only it can apply.
 final class AppMenu {
@@ -110,6 +110,8 @@ final class AppMenu {
         nodes += [
             .separator,
             .command(text(.openDebugLog), .platform(.openLog), key: "l"),
+            .command(text(.checkForUpdates), .checkForUpdates),
+            .command(text(.updateCheck), .toggle(.updateCheck), checked: settings.checksUpdatesAtLaunch),
             .separator,
             .submenu(text(.language), MenuLanguage.allCases.map { option in
                 .command(option.displayName, .language(option), checked: option == language)
@@ -213,6 +215,8 @@ final class AppMenu {
             settings.schedulesEnabled.toggle()
         case .scheduleTitles:
             settings.hidesScheduleTitles.toggle()
+        case .updateCheck:
+            settings.checksUpdatesAtLaunch.toggle()
         }
     }
 }

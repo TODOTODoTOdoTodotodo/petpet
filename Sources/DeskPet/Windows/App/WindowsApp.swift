@@ -34,7 +34,7 @@ struct LaunchOptions {
 
 /// This object is responsible for the Windows app: wiring the shared pieces (settings, skins, pets, collection,
 /// status menu, habitat loop) to the Windows readers, the overlays' pointer input, the tray and pet menus and a
-/// hidden message window, the key-press counter, Claude usage file and AI task alert inbox, stepping the loop on each
+/// hidden message window, the key-press counter, Claude usage file, AI task alert inbox and update check, stepping the loop on each
 /// 60Hz frame tick, and applying the settings only the shell owns.
 /// Under `--smoke` it also runs the CI pointer driver and scene probe and writes their report.
 final class WindowsApp {
@@ -78,6 +78,8 @@ final class WindowsApp {
     private var collection: CollectionMenu!
     private var lineup: PetLineup<WinSprite>!
     private var appMenu: AppMenu!
+    /// 새 판 알림 (실행 시·메뉴). 결과는 틱마다 poll()로 메인 스레드에서 보임
+    private var updates: UpdateCenter!
     private let taskbarCreated = RegisterWindowMessageW("TaskbarCreated".wide)
     private let startedAt = ProcessInfo.processInfo.systemUptime
     private var ticks = 0
@@ -147,10 +149,14 @@ final class WindowsApp {
         lineup.petMenuItems = { [weak self] pet in self?.collection.menuNodes(for: pet) ?? [] }
         lineup.petLabel = { [weak self] pet in self?.collection.label(for: pet) ?? pet.id }
         lineup.confirmRemoval = { [weak self] pet in self?.collection.confirmRemoval(of: pet) ?? true }
+        updates = UpdateCenter(feed: GitHubReleaseFeed(), dialogs: WindowsMenuDialogs(host: window),
+                               language: { [unowned self] in self.settings.menuLanguage },
+                               openPage: { url in _ = ShellExecuteW(nil, "open".wide, url.absoluteString.wide, nil, nil, SW_SHOWNORMAL) })
+        updates.onEvent = log
         appMenu = AppMenu(settings: settings, roster: roster, host: self,
                           lineup: { [unowned self] in self.lineup.statusMenuNodes() },
                           collection: { [unowned self] in self.collection.menuNode() },
-                          handlers: [lineup, collection])
+                          handlers: [lineup, collection, updates])
         appMenu.applySettingsToPets()
         // 펫을 우클릭한 자리에 그 펫의 메뉴 (고른 항목은 트레이 메뉴처럼 WM_COMMAND로)
         loop.gesture.onContextMenu = { [unowned self] pet, _ in
@@ -181,6 +187,10 @@ final class WindowsApp {
                 _ = PostMessageW(self.window, Self.deferredCommandMessage, 0, 0)
             })
             log("🧪 scene probe on")
+        }
+        // 연기 시험에서는 네트워크와 알림 창 없이 돎
+        if options.smokeSeconds == nil {
+            updates.checkAtLaunch(enabled: settings.checksUpdatesAtLaunch)
         }
         loop.tick(now: ProcessInfo.processInfo.systemUptime)
     }
@@ -237,7 +247,10 @@ final class WindowsApp {
         if let seconds = options.smokeSeconds, now - startedAt >= seconds {
             writeSmokeReport()
             quit()
+            return
         }
+        // 알림 창은 틱 맨 끝에서 (창이 떠 있는 동안 다음 틱이 끼어들어도 이번 틱 일은 끝난 뒤)
+        updates.poll()
     }
 
     /// Claude 사용량을 펫 기력과 메뉴 요약에 반영 (맥과 같은 셈)

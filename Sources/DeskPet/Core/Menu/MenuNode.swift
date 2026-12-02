@@ -12,7 +12,7 @@ struct MenuIcon: Equatable {
 /// 메뉴바 메뉴의 켜고 끄는 항목
 enum MenuToggle: Equatable {
     case skillJumps, followDisplay, quietDuringCalls, tiresWithUsage, agentSignals, dockVisits, tossNotices, monsterClicks, monsterOnSchedules, typing, pointerPranks, workRhythm
-    case schedules, scheduleTitles
+    case schedules, scheduleTitles, updateCheck
 }
 
 /// 운영체제가 해야 하는 일 (로그 열기, 끄기, 캘린더 권한 화면)
@@ -45,6 +45,8 @@ enum MenuCommand: Equatable {
     case toggle(MenuToggle)
     /// 레이드 몬스터 내보내기
     case summonMonster
+    /// 새 판이 나왔는지 지금 확인
+    case checkForUpdates
     case platform(PlatformAction)
 }
 
@@ -109,12 +111,14 @@ extension Array where Element == MenuNode {
 }
 
 /// This object is responsible for the dialogs a menu choice may need, shown by the platform
-/// (macOS `NSAlert`, Windows message box): confirming a destructive choice and asking for a short text.
+/// (macOS `NSAlert`, Windows message box): confirming a choice, asking for a short text and plain notices.
 protocol MenuDialogs: AnyObject {
     /// 확인을 누르면 true
     func confirm(title: String, message: String, confirm: String, cancel: String) -> Bool
     /// 저장을 누르면 입력한 글, 취소하면 nil
     func askText(title: String, message: String, initial: String, save: String, cancel: String) -> String?
+    /// 알리기만 함 (확인 단추 하나)
+    func inform(title: String, message: String, ok: String)
 }
 
 /// This object is responsible for carrying out the menu commands it owns and ignoring the rest.

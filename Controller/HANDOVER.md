@@ -69,6 +69,8 @@ private/
 │   │   ├── App/
 │   │   │   ├── AppMenu.swift          # 메뉴바(트레이) 메뉴 데이터와 설정 명령 처리, 껍데기 약속 AppMenuHost
 │   │   │   ├── PetLineup.swift        # 펫마다 캐릭터: 복원·추가·빼기·바꾸기, 우클릭·메뉴바 메뉴 데이터
+│   │   │   ├── AppVersion.swift       # 판 번호 한 곳(포장 스크립트가 읽음)과 판 비교
+│   │   │   ├── UpdateCenter.swift     # 새 판 확인: GitHub 최신 릴리스 읽기, 실행 시·메뉴 알림
 │   │   │   └── CollectionMenu.swift   # 도감 메뉴, 펫 메뉴(레벨·모자·손 소품·이름·빼기 확인), 주운 물건 넣기, 도감 저장(TreasuryStore + TreasuryArchive)
 │   │   ├── Pet/
 │   │   │   ├── Pet.swift              # 펫 몸(발 위치·방향·딛는 면), 현재 행동, 말풍선, 클릭·알림 수신
@@ -249,6 +251,10 @@ private/
 * **Monster At Schedule Alerts**(맥만, 기본 꺼짐)를 켜면 일정 10분 전 알림 때도 몬스터가 나온다(시작 알림·할 일·AI 알림 때는 아님).
 * 몬스터 그림은 `Assets/Bosses`(펫 목록과 별개). 새 몬스터는 `.import.json`을 그 폴더에 두고 `swift run SpriteForge import Assets/Bosses/<이름>.import.json --out Assets/Bosses/<이름>`.
 
+### 업데이트 확인 참고
+* 실행할 때 한 번(메뉴 **Check for Updates at Launch**, 기본 켜짐)과 메뉴 **Check for Updates…**로 GitHub 최신 릴리스를 익명으로 물음(로그 `🆕`). 새 판이면 두 경우 모두 "새 버전 1.4 출시" 창과 내려받기(릴리스 페이지)·나중에. 최신이거나 연결이 안 되면 실행 시에는 조용하고, 메뉴로 물었을 때만 "최신 버전입니다!"(DeskPet 1.3)나 "업데이트 확인 실패". 자세한 것은 설계 문서 6.27.
+* 판 번호는 `Sources/DeskPet/Core/App/AppVersion.swift`의 `AppVersion.current` 한 곳. 초안 릴리스는 `releases/latest`에 잡히지 않으므로, 공개해야 앱이 새 판을 알림.
+
 ### 쫓아다니기 참고
 * 메뉴 **Chase ▸ Mouse Pointer**를 고르면 펫들이 활성 창 대신 마우스 포인터를 쫓는다. 포인터 아래 바닥으로 걸어오고(멀면 뜀), 포인터를 창 윗변 위에 0.6초 두면 그 창으로 도약하며, 메뉴바에 두면 최대화 창에서 빼꼼한다. 포인터 곁에 오면 대부분 그 자리에서 바라본다. 포인터가 머리 위 높은 곳이면 뛰어올라 닿으려 하고(닿으면 ✨), 못 닿으면 캐릭터별 무기(몽둥이·불꽃·칼·돌멩이)를 던진다(로그 `🎯 ... threw`).
 * 포인터가 다른 모니터에 5초 머물면 나머지 펫도 그 모니터로 건너온다. 앱 반응(돌아보기·💬 등 한마디)은 모드와 상관없이 실제로 보는 창 기준. 기본은 **Active Window**.
@@ -326,7 +332,7 @@ tail -f ~/Library/Logs/DeskPet/pet_debug.log
 * 릴리스 올리기: `./scripts/package_app.sh` 뒤 GitHub Releases에 `DeskPet.dmg`와 `DeskPet.zip`을 함께 올린다. 터미널 한 줄 설치(`install.sh`)는 `releases/latest/download/DeskPet.zip`을 받으므로 파일 이름을 바꾸지 않는다.
   * 앱 묶음은 ad-hoc 서명(공증 없음). curl로 받은 파일에는 격리 표시가 없어 바로 열리고, 브라우저로 받은 DMG는 처음 한 번 시스템 설정 ▸ 개인정보 보호 및 보안 ▸ 그래도 열기가 필요하다.
   * `install.sh` 시험: `DESKPET_URL=file://$PWD/DeskPet.zip DESKPET_DIR=/tmp/x DESKPET_NO_LAUNCH=1 bash install.sh` (지우기는 `--uninstall`).
-  * 맥·윈도우 한 릴리스 순서: 버전(`package_app.sh`의 `CFBundleShortVersionString`)을 올리고 `./scripts/package_app.sh` → `gh release create vX.Y --draft`에 DMG·zip을 올림 → `git push origin vX.Y`로 태그를 올리면 `release-windows.yml`이 같은 초안에 `DeskPet-windows.zip`·`install.ps1`을 더함 → 네 파일 확인 뒤 초안 공개. 공개 전에는 `releases/latest`가 이전 판이라 설치 줄이 이전 판을 받음.
+  * 맥·윈도우 한 릴리스 순서: 버전(`AppVersion.swift`의 `AppVersion.current`, 포장 스크립트가 Info.plist에 넣음)을 올리고 `./scripts/package_app.sh` → `gh release create vX.Y --draft`에 DMG·zip을 올림 → `git push origin vX.Y`로 태그를 올리면 `release-windows.yml`이 같은 초안에 `DeskPet-windows.zip`·`install.ps1`을 더함 → 네 파일 확인 뒤 초안 공개. 공개 전에는 `releases/latest`가 이전 판이라 설치 줄이 이전 판을 받음.
 * 공개 배포: `./scripts/package_app.sh`는 `scripts/private-skins.txt`의 캐릭터(Boy·Girl·Goblin·Radish, 출처·재배포 허락 미확인)를 빼고 만든다. 이 4종은 저장소에서도 추적하지 않고(`.gitignore`) 로컬에만 둔다. 개인용으로 모두 넣으려면 `--with-private`(DMG도 그 구성으로 덮어씀).
 * 종료: 메뉴바 `👾` → **Quit DeskPet**(한국어 메뉴: **DeskPet 종료**), 또는 `pkill -f DeskPet`
 * 윈도우 이식: `Controller/WINDOWS_PORT.md`. 0단계 완료 — 공통 코드는 `Sources/DeskPet/Core`(Foundation만), 맥 전용은 `Sources/DeskPet/Mac`. Core에 맥 전용 코드를 넣으면 `verify.sh`가 실패함

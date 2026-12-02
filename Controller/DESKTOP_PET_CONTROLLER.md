@@ -632,6 +632,20 @@
 - 검사: `RaidChecks`(두 줄 체력, 소환 크기와 상한, 두 모니터 양쪽 끝 출현, 종류별 성질과 무작위 선택, 통화 중, 알림 든 펫 제외, 토벌과 🎉, 드문 물건, 다섯 공격과 던지기 20% 이하, 클릭으로 마지막 타 뒤 🎉, 다른 모니터로 건너가 싸움, 쿵, 제한 시간, 통화로 물러남, 클릭 켜기/끄기, 무기 명중, 그림과 체력바).
 - **일정 알림 때 몬스터** (이슈 #6 3단계): 메뉴 **Raid ▸ Monster At Schedule Alerts / 일정 알림 때 몬스터**(기본 꺼짐). 일정 말풍선이 있는 플랫폼(`AppMenuHost.supportsSchedules`, 맥)에서만 보임. `ScheduleAnnouncer`가 알림에 때(`ScheduleNotice.occasion`: 10분 전 `soon`·시작 `now`·할 일 `todo`)를 붙이고, `PetRoster.announce` → `RaidCoordinator.heard`가 `soon`일 때만 소환(로그 `📅 schedule alert summons a monster`). 레이드는 90초라 일정 시작 전에 끝남. 시작·할 일·AI ✋·다시 띄운 알림은 부르지 않음. 알림 말풍선은 평소처럼 다른 펫이 전하고, 알림을 든 펫은 레이드에 끼지 않음. 통화 중이면 소환되지 않음.
 
+### 6.27 업데이트 확인 (`AppVersion`, `ReleaseNote`, `GitHubReleaseFeed`, `UpdateCenter`, 2026-12-02 추가)
+- **판 번호**: `AppVersion.current` 한 곳. `scripts/package_app.sh`가 이 값을 읽어 맥 `CFBundleShortVersionString`에 넣고, 윈도우는 컴파일된 값을 그대로 씀. 비교는 점으로 나눈 숫자(`1.10` > `1.9`, `1.3` = `1.3.0`), 숫자가 아닌 판(`1.4-beta`)은 새 판으로 보지 않음.
+- **묻기**: `GitHubReleaseFeed`가 `api.github.com/repos/<저장소>/releases/latest`에 익명 GET 한 번(User-Agent `DeskPet`, 10초 제한). 계정·토큰·기기 정보 없음. 응답에서 `tag_name`만 쓰고(초안·미리보기 판 제외), 내려받기 페이지는 응답 주소가 아니라 `github.com/<저장소>/releases/tag/v<판>`으로 만듦.
+- **언제**: 실행할 때 한 번(메뉴 **Check for Updates at Launch / 실행 시 업데이트 확인**, 기본 켜짐)과 메뉴 **Check for Updates… / 업데이트 확인…**. 윈도우 연기 시험(`--smoke`)에서는 묻지 않음.
+- **보여 주기** (`UpdateCenter`, `MenuCommandHandler`):
+  - 새 판: 두 경우 모두 같은 창. 제목 "새 버전 1.4 출시", 내용 "지금 1.3 → 새 1.4", 단추 내려받기(릴리스 페이지 열기)·나중에. 윈도우 메시지 상자는 단추 이름을 못 바꿔 확인이 내려받기임을 내용에 적음.
+  - 최신: 메뉴로 물었을 때만 "최신 버전입니다!"와 "DeskPet 1.3". 실행 시에는 조용히.
+  - 실패(연결 없음·응답 이상): 메뉴로 물었을 때만 "업데이트 확인 실패". 실행 시에는 조용히.
+  - 실행 시 확인이 끝나기 전에 메뉴로 다시 물으면 요청은 한 번, 결과는 최신이어도 보임.
+- **스레드**: 응답은 아무 스레드에서 옴. `UpdateCenter`는 결과를 잠금 안에 두고 `onReady`를 부르며, 창은 `poll()`(메인 스레드)에서만 띄움. 맥은 `onReady`에서 `DispatchQueue.main.async`로 `poll()`, 윈도우는 메인 큐가 돌지 않아 틱 맨 끝에서 `poll()`.
+- **대화 상자**: `MenuDialogs.inform(title:message:ok:)` 추가(맥 `NSAlert` informational, 윈도우 `MessageBoxW` `MB_OK`).
+- 자동 설치는 하지 않음. 내려받은 코드를 앱이 실행하지 않고, 사용자가 릴리스 페이지에서 받음(맥은 터미널 한 줄 설치로도 업데이트).
+- 검사: `UpdateChecks`(판 비교, 응답 읽기·초안 제외·주소, 실행 시 끄기, poll 전에는 안 보임, 새 판 창과 내려받기, 나중에, 실행 시 최신·실패는 조용히, 메뉴로 최신·실패 알림, 확인 중 다시 묻기, 메뉴 항목과 끄기 저장).
+
 ## 7. 스킨
 - 스킨은 `PetSkin<Frame>`: 프레임 목록·애니메이션 선택은 공통 코드, 그림 형식(`Frame`)과 PNG 읽기는 플랫폼이 정한다. 맥은 `MacSkin = PetSkin<SKTexture>`, `MacSpriteLoader`가 텍스처와 RGBA 픽셀(`SpritePixels`, 위쪽 줄부터)을 넘긴다.
 - 빈 프레임 제외 원칙: 시트를 자르며 생긴, 픽셀이 하나도 없는 프레임은 로드 단계에서 제외한다(`SpriteAlphaScanner`, 픽셀 배열만 봄). 제외 개수는 스킨 로드 로그에 남긴다.

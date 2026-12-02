@@ -83,7 +83,7 @@ private final class CommandBox {
     }
 }
 
-/// This object is responsible for the confirm and text-entry dialogs a menu choice needs on macOS (`NSAlert`).
+/// This object is responsible for the confirm, text-entry and notice dialogs a menu choice needs on macOS (`NSAlert`).
 final class MacMenuDialogs: MenuDialogs {
     func confirm(title: String, message: String, confirm: String, cancel: String) -> Bool {
         let alert = NSAlert()
@@ -108,5 +108,15 @@ final class MacMenuDialogs: MenuDialogs {
         NSApp.activate(ignoringOtherApps: true)
         alert.window.initialFirstResponder = field
         return alert.runModal() == .alertFirstButtonReturn ? field.stringValue : nil
+    }
+
+    func inform(title: String, message: String, ok: String) {
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: ok)
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
     }
 }

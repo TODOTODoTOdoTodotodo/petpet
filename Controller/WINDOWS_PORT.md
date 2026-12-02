@@ -378,3 +378,9 @@
 - **보고서:** `monsters`(읽은 몬스터 스킨), `scene.raid*`. 그린 수는 무대의 `mostDrawn.boss`·`mostDrawn.healthBar`.
 - **포장:** 설치본에 `Assets/Bosses/DemonCyclop/metadata.json`이 있고 `Assets/Skins`에는 없는지, 설치본 보고서 `monsters`와 로그 `👹 Loaded monsters: DemonCyclop`을 확인함.
 - 연기 시험은 56초, 캡처는 18장까지로 늘림.
+
+### 10.14 업데이트 확인 (2026-12-02)
+- 공통 `UpdateCenter`(설계 문서 6.27)를 `WindowsApp`이 트레이 메뉴 처리기로 넣음. 판 번호는 `AppVersion.current`(맥 Info.plist와 같은 값).
+- 응답은 URLSession(FoundationNetworking) 작업 스레드에서 오고, 메인 큐가 이 메시지 루프에서 돌지 않으므로 틱 맨 끝에서 `poll()`로 창을 띄움.
+- 창은 `MessageBoxW`. 새 판은 `MB_OKCANCEL`(확인이 내려받기, 내용에 적음), 최신·실패는 `MB_OK`. 내려받기는 `ShellExecuteW`로 릴리스 페이지.
+- `--smoke`에서는 실행 시 확인을 하지 않음(CI에서 네트워크·모달 창 없이).

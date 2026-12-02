@@ -7,6 +7,10 @@ cd "$(dirname "$0")/.."
 WITH_PRIVATE=false
 [ "$1" = "--with-private" ] && WITH_PRIVATE=true
 
+# 판 번호는 AppVersion.swift 한 곳에서 (앱의 업데이트 확인과 같은 값)
+VERSION=$(sed -n 's/.*static let current = "\([0-9.]*\)".*/\1/p' Sources/DeskPet/Core/App/AppVersion.swift)
+[ -n "$VERSION" ] || { echo "AppVersion.current를 읽지 못함" >&2; exit 1; }
+
 echo "==> Building DeskPet (Release)..."
 swift build -c release
 
@@ -51,7 +55,7 @@ cat << 'EOF' > "$CONTENTS_DIR/Info.plist"
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.3</string>
+    <string>__VERSION__</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>LSUIElement</key>
@@ -71,8 +75,9 @@ cat << 'EOF' > "$CONTENTS_DIR/Info.plist"
 </dict>
 </plist>
 EOF
+sed -i '' "s/__VERSION__/$VERSION/" "$CONTENTS_DIR/Info.plist"
 
-echo "==> App bundle built successfully at $BUNDLE_DIR"
+echo "==> App bundle built successfully at $BUNDLE_DIR (version $VERSION)"
 
 # 앱 묶음 전체에 임시 서명(ad-hoc). 실행 파일만 서명된 상태면 내려받은 뒤 "손상된 앱"으로 막힐 수 있음
 codesign --force --deep --sign - "$BUNDLE_DIR"

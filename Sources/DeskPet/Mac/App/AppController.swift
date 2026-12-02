@@ -22,6 +22,8 @@ final class AppController: NSObject, NSApplicationDelegate {
     /// AI 도구 훅이 남긴 신호와, 그 세션이 사는 앱 찾기
     private let agentInbox = AgentSignalInbox(folder: AgentSignalInbox.homeFolder)
     private let agentHosts = AgentHostFinder()
+    /// 새 판 알림 (실행 시·메뉴)
+    private var updates: UpdateCenter!
     /// 메뉴에 보일 Claude 사용량 요약. nil이면 사용량 정보 없음, ""이면 모두 초기화됨
     private var usageText: String?
     /// App Nap으로 타이머가 멈추지 않게 유지하는 활동 토큰 (맥 자동 잠자기는 허용)
@@ -90,10 +92,15 @@ final class AppController: NSObject, NSApplicationDelegate {
         lineup.petMenuItems = { [weak self] pet in self?.collection.menuNodes(for: pet) ?? [] }
         lineup.petLabel = { [weak self] pet in self?.collection.label(for: pet) ?? pet.id }
         lineup.confirmRemoval = { [weak self] pet in self?.collection.confirmRemoval(of: pet) ?? true }
+        updates = UpdateCenter(feed: GitHubReleaseFeed(), dialogs: MacMenuDialogs(),
+                               language: { [unowned self] in self.settings.menuLanguage },
+                               openPage: { NSWorkspace.shared.open($0) })
+        updates.onEvent = { PetLogger.shared.log($0) }
+        updates.onReady = { [weak self] in DispatchQueue.main.async { self?.updates.poll() } }
         appMenu = AppMenu(settings: settings, roster: roster, host: self,
                           lineup: { [unowned self] in self.lineup.statusMenuNodes() },
                           collection: { [unowned self] in self.collection.menuNode() },
-                          handlers: [lineup, collection])
+                          handlers: [lineup, collection, updates])
         appMenu.onChange = { [weak self] in self?.rebuildMenu() }
         appMenu.applySettingsToPets()
         // 펫을 우클릭한 자리에 그 펫의 메뉴를 띄움
@@ -137,6 +144,7 @@ final class AppController: NSObject, NSApplicationDelegate {
             roster?.agents.receive(signal, from: self.agentHosts.host(for: signal.processID, withDockIcon: dock))
         }
         agentInbox.start()
+        updates.checkAtLaunch(enabled: settings.checksUpdatesAtLaunch)
     }
 
     /// Claude 사용량을 펫 기력과 메뉴 요약에 반영
