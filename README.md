@@ -61,12 +61,11 @@ Apple 공증을 거치지 않은 앱이라, 브라우저로 받은 경우 처음
 3. 아래쪽 "DeskPet이(가) 차단되었습니다" 옆 **그래도 열기**
 4. 다시 실행 후 **열기**
 
-### Windows (시험판)
+### Windows
 
 **필요 환경**
 
 - Windows 10·11, 64비트 (x64)
-- 실제 PC 확인 전 단계. 자동 시험(GitHub Actions의 Windows)만 통과
 
 **PowerShell 한 줄 설치**
 
@@ -222,7 +221,7 @@ pet_dir="$HOME/Library/Application Support/DeskPet"
 mkdir -p "$pet_dir" && echo "$input" | jq -c '{five_hour: .rate_limits.five_hour, seven_day: .rate_limits.seven_day}' > "$pet_dir/claude-usage.json.tmp" && mv -f "$pet_dir/claude-usage.json.tmp" "$pet_dir/claude-usage.json"
 ```
 
-Windows에서 Git Bash로 도는 상태줄이면 첫 줄만 `pet_dir="$APPDATA/DeskPet"`로 바꿈 (시험판, 실제 PC 확인 전).
+Windows에서 Git Bash로 도는 상태줄이면 첫 줄만 `pet_dir="$APPDATA/DeskPet"`로 바꿈.
 
 `$input`은 상태줄 스크립트가 받은 JSON 전체. 상태줄 설정 방법은 [Claude Code 문서](https://code.claude.com/docs/en/statusline.md) 참고.
 
