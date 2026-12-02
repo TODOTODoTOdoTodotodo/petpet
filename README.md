@@ -277,6 +277,10 @@ Claude Code: `~/.claude/settings.json`에 아래 `hooks` 추가 (이미 `hooks`�
 
 다른 도구도 같은 파일 하나면 됨: `{"kind": "done", "source": "도구 이름", "pid": 도구 프로세스 번호}`를 `~/.deskpet/signals/이름.json`으로 저장. `kind`는 `working`, `done`, `waiting`, `limit` 중 하나.
 
+## 바뀐 점
+
+판별 변경 기록: [CHANGELOG.md](CHANGELOG.md)
+
 ## 아이디어 보내기
 
 [아이디어 제안 양식](https://github.com/TODOTODoTOdoTodotodo/petpet/issues/new?template=idea.yml)으로 이슈 등록.

@@ -104,6 +104,7 @@ gh label create idea:declined -R TODOTODoTOdoTodotodo/petpet --color E4E669 --de
 ## 5. 수락된 아이디어 구현으로 넘기기
 - 사용자가 구현을 고르면, 해당 이슈 번호와 검토 기록의 "구조" 줄을 바탕으로 계획을 세움
 - 구현은 이 저장소의 평소 규칙을 따름: `scripts/verify.sh` 검사 추가, `Controller/DESKTOP_PET_CONTROLLER.md`·`HANDOVER.md`(두 사본 동일) 갱신, 주석은 명사형 종결
+- main에 넣는 커밋에 `CHANGELOG.md` 맨 위 `다음 판` 아래 한 줄 (`추가`·`바뀜`·`고침` 중 하나, 끝에 `(#번호)`)
 - 구현이 끝나면 기록 표의 판정 옆에 "구현됨 (커밋)"을 적고, 이슈 댓글 초안을 다시 사용자에게 보여 줌
 
 ## 자주 묻는 것
