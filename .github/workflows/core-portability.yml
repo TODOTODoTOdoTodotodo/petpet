@@ -88,16 +88,19 @@ jobs:
           # --scene: 그 뒤 모자·든 물건·이모지 말풍선을 두고, 무기를 던지고, 물건을 떨어뜨려 클릭하고, 입력 창으로 이름을 지음.
           #          메모장 아래 숨은 자식의 기다림 신호 → 메모장 아이콘 ✋ → 메모장을 내리고 펫을 눌러 다시 앞으로.
           #          끝으로 메뉴로 몬스터를 불러 펫들이 때리는지, 클릭으로 거들기 끔/켬, 쓰러지면 🎉·드문 물건·사라짐
-          # 첫 캡처 때 README 훅을 한 번 돌려, 켜진 DeskPet이 신호 파일을 곧바로 가져가 훅이 빨리 끝나는지 봄
+          # 두 번째 회차(약 6초) README 훅을 한 번 돌려, 켜진 DeskPet이 신호 파일을 곧바로 가져가 훅이 빨리 끝나는지 봄.
+          # 3초 때는 그림 읽기 등 시작이 덜 끝나 신호 받기가 아직 안 돌 수 있음 (몬스터 4종 뒤 3번 중 2번 실패)
           $bash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'
           $hook = 'mkdir -p ~/.deskpet/signals && read w < /proc/$$/winpid && f=~/.deskpet/signals/$$ && printf ''{"kind":"working","source":"claude","pid":%s}'' $w > $f.tmp && mv $f.tmp $f.json && for i in 1 2 3; do [ -e $f.json ] || break; sleep 0.1; done'
           $hookLeft = $null
           # 3초마다 화면 캡처 (DWM이 합성한 화면이라 레이어드 창도 찍힘). 캡처가 안 돼도 판정은 보고서로 함
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $shots = 0
+          $rounds = 0
           while (-not $app.HasExited -and $shots -lt 18) {
             Start-Sleep -Seconds 3
-            if ($null -eq $hookLeft) {
+            $rounds += 1
+            if ($null -eq $hookLeft -and $rounds -ge 2) {
               $clock = [System.Diagnostics.Stopwatch]::StartNew()
               $info = [System.Diagnostics.ProcessStartInfo]::new($bash)
               $info.ArgumentList.Add('-c')
