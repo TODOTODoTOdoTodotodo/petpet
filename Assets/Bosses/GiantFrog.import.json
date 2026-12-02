@@ -1,0 +1,15 @@
+{
+  "name": "GiantFrog",
+  "skill": "big_jump",
+  "facing": "west",
+  "source": "Assets/Sources/NinjaAdventure/GiantFrog",
+  "frame": [40, 40],
+  "canvas": 48,
+  "rest": "Idle",
+  "animations": {
+    "Idle": { "file": "Idle.png" },
+    "Walking": { "file": "Jump.png" },
+    "swing_attack": { "file": "Hit.png" }
+  },
+  "credit": { "author": "Pixel-boy and AAA", "url": "https://pixel-boy.itch.io/ninja-adventure-asset-pack", "license": "CC0 1.0" }
+}

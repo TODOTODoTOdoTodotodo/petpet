@@ -47,7 +47,7 @@ final class AppController: NSObject, NSApplicationDelegate {
         let roster = PetRoster()
         roster.onEvent = { PetLogger.shared.log($0) }
         roster.raid.onEvent = { PetLogger.shared.log($0) }
-        roster.raid.bossLook = { [weak self] in self?.bosses.skins[RaidCoordinator.bossName] ?? self?.bosses.skins.values.first }
+        roster.raid.bossLooks = { [weak self] in self?.bosses.names.compactMap { self?.bosses.skins[$0] } ?? [] }
         roster.messengerLook = { [weak self] in self?.lineup.nextMessengerLook() }
         roster.skills.onEvent = { PetLogger.shared.log($0) }
         roster.attention.onEvent = { PetLogger.shared.log($0) }

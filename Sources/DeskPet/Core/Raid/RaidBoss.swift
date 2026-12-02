@@ -27,6 +27,8 @@ final class RaidBoss {
     let appearance: PetAppearance
     let scale: CGFloat
     let screenID: UInt32
+    /// 걷는 속도 배수 (몬스터 종류마다 다름)
+    let speed: CGFloat
     /// 발 가운데 (전역 좌표)
     private(set) var position: CGPoint
     private(set) var facing: Facing = .west
@@ -64,11 +66,12 @@ final class RaidBoss {
     /// 맞은 동작 시간
     static let hurtTime: TimeInterval = 0.36
 
-    /// side: 들어오는 화면 끝. random: 오가기·쿵 간격 (0~1 값을 주는 함수)
+    /// side: 들어오는 화면 끝. speed: 걷는 속도 배수. random: 오가기·쿵 간격 (0~1 값을 주는 함수)
     init(appearance: PetAppearance, scale: CGFloat, screen: ScreenArea, from side: Facing, health: Double,
-         random: @escaping () -> Double) {
+         speed: CGFloat = 1, random: @escaping () -> Double) {
         self.appearance = appearance
         self.scale = scale
+        self.speed = speed
         screenID = screen.id
         self.health = HealthGauge(maximum: health)
         self.random = random
@@ -223,7 +226,7 @@ final class RaidBoss {
         guard let target = walkTarget else { return true }
         let gap = target - position.x
         if abs(gap) > 1 { facing = gap > 0 ? .east : .west }
-        let step = Self.walkSpeed * speedFactor * CGFloat(dt)
+        let step = Self.walkSpeed * speed * speedFactor * CGFloat(dt)
         if abs(gap) <= step {
             position.x = target
             walkTarget = nil

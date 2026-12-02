@@ -443,18 +443,18 @@ final class SceneProbe {
         return point
     }
 
-    /// 시험 시간을 줄이려고 체력을 1만 남김. 마지막 한 대는 펫이 침 (틱 밖에서 쓰러뜨리면 펫이 먼저 쉬러 가 🎉가 없음)
+    /// 시험 시간을 줄이려고 남은 체력을 틱 밖에서 한 번에 깎음 (클릭으로 마지막 타를 친 것과 같은 경로, 그래도 🎉가 나와야 함)
     private func finishMonster(_ elapsed: TimeInterval) -> Bool {
         guard let boss = roster.raid.liveBoss else {
             notes.append("monster gone before the last blow")
             return true
         }
         results["raidHealthLeft"] = boss.health.value
-        if boss.health.value > 1 { boss.hit(boss.health.value - 1) }
+        boss.hit(boss.health.value)
         return true
     }
 
-    /// 펫이 마지막 한 대를 쳐 몬스터가 흐려져 사라질 때까지 (12초까지). 그사이 🎉와 드문 물건을 봄
+    /// 몬스터가 흐려져 사라질 때까지 (12초까지). 그사이 🎉와 드문 물건을 봄
     private func waitForMonsterGone(_ elapsed: TimeInterval) -> Bool {
         if roster.raid.boss?.phase == .defeated, results["raidDefeatedAfter"] == nil { results["raidDefeatedAfter"] = elapsed }
         if roster.pets.contains(where: { $0.speech?.text == RaidCoordinator.cheerText }) { results["raidCheered"] = true }

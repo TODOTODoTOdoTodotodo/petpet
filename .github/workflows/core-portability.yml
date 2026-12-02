@@ -175,7 +175,9 @@ jobs:
           # 레이드: 메뉴로 부른 몬스터와 두 줄 체력바가 그려지고, 펫들이 때리고, 거들기를 끄면 클릭이 뒤 창으로·켜면 몬스터가 받고,
           #         쓰러지면 🎉·드문 물건·사라짐
           Write-Host "raid: $($s | Select-Object raid* | ConvertTo-Json -Compress), monsters: $($r.monsters -join ','), drawn boss $($drawn.boss) bar $($drawn.healthBar)"
-          if ($r.monsters -notcontains 'DemonCyclop') { throw "monster skin not loaded: '$($r.monsters -join ',')'" }
+          foreach ($m in 'DemonCyclop', 'GiantFlam', 'GiantFrog', 'GiantSpirit') {
+            if ($r.monsters -notcontains $m) { throw "monster skin $m not loaded: '$($r.monsters -join ',')'" }
+          }
           if (-not $s.raidSummoned) { throw "monster was not summoned from the menu" }
           if (-not $drawn.boss) { throw "monster never drawn" }
           if ($drawn.healthBar -lt 3) { throw "health bar drew $($drawn.healthBar) of 3 layers" }
@@ -243,7 +245,9 @@ jobs:
           $private = Get-Content scripts\private-skins.txt | Where-Object { $_ -and -not $_.StartsWith('#') }
           if ($skins | Where-Object { $private -contains $_ }) { throw "private skin in the zip" }
           # 레이드 몬스터는 펫 목록 밖 Assets/Bosses로
-          if (-not (Test-Path "$env:DESKPET_DIR\Assets\Bosses\DemonCyclop\metadata.json")) { throw "monster not in the zip" }
+          foreach ($m in 'DemonCyclop', 'GiantFlam', 'GiantFrog', 'GiantSpirit') {
+            if (-not (Test-Path "$env:DESKPET_DIR\Assets\Bosses\$m\metadata.json")) { throw "monster $m not in the zip" }
+          }
           if (Test-Path "$env:DESKPET_DIR\Assets\Skins\DemonCyclop") { throw "monster listed among pet skins" }
           # 창 없는 실행 파일인지 (PE 헤더의 Subsystem = 2, WINDOWS_GUI)
           $bytes = [IO.File]::ReadAllBytes($exe)

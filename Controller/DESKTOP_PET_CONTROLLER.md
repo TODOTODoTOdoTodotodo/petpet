@@ -590,24 +590,46 @@
 - 메뉴 **Toss Old Notices / 오래 둔 알림 던지기**(기본 켜짐). 끄면 던지지 않고, 커짐·분주는 그대로.
 - 검사: `NoticePileChecks`(커짐 단계·자리 비움·분주·던지기·통화 중·끔·좌우 더미·다시 띄우기·거두기·던지기 전 클릭·전령·더미 자리와 상한).
 
-### 6.26 레이드: 몬스터 토벌 (`RaidCoordinator`, `RaidBoss`, `HealthGauge`, `RaidAttackBehavior`, `HitStop`, 2026-11-30 추가, 이슈 #6 2단계)
-- **시작**: 메뉴 **Raid ▸ Summon Monster / 레이드 ▸ 몬스터 소환**. 다음 틱에 사용자가 보고 있는 모니터(`DisplayFollowCoordinator.activeScreenID`)의 바닥에, 펫이 적은 쪽 화면 끝 밖에서 걸어 들어옴(1.5배 빠르기로 폭 25% 지점까지). 이미 있으면 하나만, 통화 중이면 나오지 않음(로그 `🤫`).
+### 6.26 레이드: 몬스터 토벌 (`RaidCoordinator`, `RaidBoss`, `BossTraits`, `HealthGauge`, `RaidAttackBehavior`, `HitStop`, 2026-11-30 추가, 이슈 #6 2단계, 2026-12-02 4단계 개선)
+- **시작**: 메뉴 **Raid ▸ Summon Monster / 레이드 ▸ 몬스터 소환**. 다음 틱에 모든 모니터 가운데 무작위 모니터의 바닥에, 무작위 쪽 화면 끝 밖에서 걸어 들어옴(1.5배 빠르기로 폭 25% 지점까지). 종류도 `Assets/Bosses`에서 무작위. 이미 있으면 하나만, 통화 중이면 나오지 않음(로그 `🤫`). 로그 `👹 <종류> summoned on <모니터> from the left/right, scale, health`.
 - **몬스터** (`RaidBoss`): 펫이 아닌 따로 된 몸이라 다른 조율자(인사·탑·기차·자리 비키기)와 얽히지 않음. 창을 무시하고 모니터의 보이는 영역 아랫변을 걸음.
-  - 크기: 펫 크기 × 5, 몸 높이가 보이는 화면 높이의 40%를 넘지 않게 줄임.
-  - 체력: 기본 펫 한 마리당 50, 100~400(펫 수와 상관없이 30초 안팎).
+  - 크기: 펫 크기 × 5 × 종류 배수, 몸 높이가 그 모니터의 보이는 화면 높이 40%를 넘지 않게 줄임.
+  - 체력: 기본 펫 한 마리당 50, 100~400(펫 수와 상관없이 30초 안팎)에 종류 배수를 곱함.
+  - 종류 (`BossTraits`, 스킨 이름으로 찾음, 모르는 이름은 기준):
+
+    | 종류 | 체력 | 걷는 속도 | 크기 | 걷기 그림 |
+    | :--- | :--- | :--- | :--- | :--- |
+    | DemonCyclop (외눈 악마) | 1 | 1 | 1 | Walk |
+    | GiantFrog (개구리) | 0.8 | 1.5 | 0.85 | Jump (깡충) |
+    | GiantSpirit (푸른 정령) | 0.9 | 1.2 | 0.95 | Idle (떠다님) |
+    | GiantFlam (불꽃) | 1.2 | 0.8 | 1.1 | Idle (떠다님) |
+
   - 오가기: 서 있기(1.5~3초)와 화면 안 아무 곳으로 걷기(45pt/s)를 번갈아. 6~9초마다 쿵(0.7초, 몸 높이 12%만큼 떠올랐다 내려옴) → 몸 곁(반폭 + 70pt) 바닥의 펫이 💫 하고 바깥으로 튕겨 나감.
   - 맞으면 `HitStop`(펫과 같은 0.12초 멈춤·줄어드는 떨림)과 맞은 동작 0.36초.
   - 끝: 체력 0이면 맞은 동작으로 1.4초 흐려지며 사라지고, 싸우던 펫이 🎉 깡충, 그 모니터에 드문 물건 하나(물건 줍기를 켰을 때). 90초가 지나면 가까운 끝으로 걸어 나가고, 통화가 시작되면 0.5초에 흐려짐.
-- **펫** (`RaidAttackBehavior`, 이름 `raiding`): 땅 위에서 쉬거나 걷거나 자던 기본 펫(알림을 든 펫·전령 제외)이 매 틱 끼어듦(자던 펫은 !).
+- **펫** (`RaidAttackBehavior`, 이름 `raiding`): 땅 위에서 쉬거나 걷거나 자던 기본 펫(알림을 든 펫, 전령 제외)이 매 틱 끼어듦(자던 펫은 !).
+  - 몬스터와 다른 모니터에 있으면 `ScreenHopBehavior`로 그 모니터 바닥(몬스터 곁, 화면 가운데 쪽)에 건너감(로그 `🌀 ... crossing to the monster`). 나타난 뒤 쉬다가 다시 끼어듦.
   - 몬스터 곁 자기 자리(몬스터 반폭 × 0.7 + 펫 반폭 + 펫마다 0~36pt)로 다가감(200pt보다 멀면 뜀). 발판 끝이면 떨어진 뒤 이어 감.
-  - 붙으면 75% 휘두르기(동작 프레임, 없으면 걷기로 돌진), 25% 무기 던지기. 0.3초에 닿음/놓음, 0.6초 동작 뒤 0.5~1.2초 쉼.
-  - 휘두르기 피해 2~4(`RaidCoordinator.strike`: 몬스터 멈춤·떨림, 때린 펫 0.05초 멈춤), 던진 무기는 몬스터 몸에 닿으면 1~3(`PetRoster.stepProjectiles` → `raid.absorbs`).
-  - 창 위에서 몬스터와 가로 500pt 안이거나, 벽에 막히거나, 10초 넘게 못 닿으면 그 자리에서 던짐. 몬스터가 사라지면 쉼.
+  - 붙으면 공격을 비율대로 고름(`attackWeights`, 4단계에서 던지기를 25%에서 10%로 줄임). 공격 뒤 0.5~1.2초 쉼.
+
+    | 공격 (`RaidAttack`) | 비율 | 움직임 | 피해 |
+    | :--- | :--- | :--- | :--- |
+    | 휘두르기 `swing` | 40% | 0.6초 동작, 0.3초에 닿음 (공격 그림이 없으면 걷기로 들이받기) | 2~4 |
+    | 제자리 치기 `leap` | 20% | 몸 높이 1.2배로 뛰어올라 앞으로 한 바퀴(`bodyRotation`), 꼭대기에서 닿음, 0.6초 | 3~5 |
+    | 밟기 `stomp` | 15% | 머리 위(그 위 30pt 더)로 뛰어올라 머리에 내려앉으며 닿음(오가는 머리를 따라감, 0.55~1.1초), 바깥쪽 바닥으로 튕겨 내려옴(0.55초) | 4~7 |
+    | 박치기 `charge` | 15% | 0.45초 물러섰다가 전력 질주의 2.2배로 돌진, 흙먼지 꼬리(`VisualEffect.trail(.poleVault)`), 몸이 닿으면 40pt 뒤로 튐 | 3~6 |
+    | 던지기 `throw` | 10% | 0.3초에 무기를 놓음, 몸에 닿으면 피해 | 1~3 |
+
+  - 닿을 때마다 `RaidCoordinator.strike`: 몬스터 0.12초 멈춤과 떨림, 때린 펫 0.05초 멈춤과 💥(0.5초). 던진 무기는 `PetRoster.stepProjectiles` → `raid.absorbs`.
+  - 새 효과는 기존 체계(스킬 도약 꼬리 입자, 몸 회전)만 써서 맥과 윈도우 무대는 고칠 것이 없음.
+  - 창 위에서 몬스터와 가로 500pt 안이면 절반은 그 자리에서 던지고 절반은 내려감. 벽에 막히거나 10초 넘게 못 닿으면 던짐.
+  - 몬스터가 막 쓰러졌으면(`RaidCoordinator.awaitsCheer`) 축하할 때까지 그 자리에서 기다림. 그래서 사용자 클릭처럼 틱 밖에서 마지막 타를 쳐도 🎉가 나옴(4단계에서 고침). 그 밖에 몬스터가 사라지면 쉼.
+  - 레이드가 끝나면 공격 종류별 횟수를 로그에 남김(`🏆 ... attacks swing n, leap n, ...`).
 - **체력바** (`HealthGauge`, `HealthBarDrawing`): 몸 위 12pt, 높이 8pt, 몸 폭(최소 120pt). 어두운 바탕 위에 흰 띠, 그 위에 빨간 바. 맞으면 빨간 바는 바로 줄고, 흰 띠는 마지막으로 맞은 뒤 0.5초 기다렸다가 초당 최대 체력의 80%씩 따라 줄어듦.
 - **그리기**: `SceneComposer`가 `BossDrawing`(펫과 같은 발 맞춤·중심 보정 + 떨림·쿵 높이)과 체력바 사각형을 만듦. 맥 `ScreenStage.renderBoss`(몬스터는 펫 뒤 z -2, 바는 무기 앞 z 6), 윈도우 `OverlayStage` 층 `boss`·`healthBar`(`DotImageCache.block`을 늘림). 무대 계약 `PetStage.render(boss:)`.
 - **클릭으로 거들기**: 메뉴 **Raid ▸ Help With Clicks / 클릭으로 거들기**(기본 꺼짐). 켜면 살아 있는 몬스터 몸 위에서 마우스를 받고(`RaidBoss.takesClicks`, `PetRoster.hasItem(at:)`), 누를 때마다 피해 2. 그동안 몬스터 뒤의 창은 누를 수 없음.
-- **그림**: Ninja Adventure(CC0)의 `Actor/Boss/DemonCyclop`(50×50 칸, 대기 5·걷기 6·맞음 3). `Assets/Bosses/DemonCyclop.import.json` → `Assets/Bosses/DemonCyclop`(맞음은 `swing_attack` 칸). 펫 캐릭터 목록(`Assets/Skins`)에 들지 않음. `SkinFolder.bosses(besides:)`로 읽고, 맥은 `Assets` 통째로, 윈도우 zip은 `Assets/Bosses`를 따로 담음. `verify.sh`가 가져오기 설정과 일치를 확인.
-- 검사: `RaidChecks`(두 줄 체력·소환 크기와 상한·들어오는 쪽·통화 중·알림 든 펫 제외·토벌과 🎉·드문 물건·쿵·제한 시간·통화로 물러남·클릭 켜기/끄기·무기 명중·그림과 체력바).
+- **그림**: Ninja Adventure(CC0)의 `Actor/Boss`에서 48칸에 들어가는 넷. DemonCyclop(50×50 칸, 대기 5, 걷기 6, 맞음 3), GiantFrog(팩의 `GiantFrog2`, 40×40 칸, 대기 5, 깡충 6, 맞음 3), GiantSpirit, GiantFlam(50×50 칸, 대기 5, 맞음 3, 걷기는 대기 그림). `Assets/Bosses/<이름>.import.json` → `Assets/Bosses/<이름>`(맞음은 `swing_attack` 칸). 펫 캐릭터 목록(`Assets/Skins`)에 들지 않음. `SkinFolder.bosses(besides:)`로 읽어 `RaidCoordinator.bossLooks`로 모두 넘기고, 맥은 `Assets` 통째로, 윈도우 zip은 `Assets/Bosses`를 따로 담음. `verify.sh`가 가져오기 설정과 일치를 확인. 팩의 다른 큰 몬스터(GiantRacoon, GiantBamboo, 사무라이, 텐구 등)는 48칸보다 커서 뺐음.
+- 검사: `RaidChecks`(두 줄 체력, 소환 크기와 상한, 두 모니터 양쪽 끝 출현, 종류별 성질과 무작위 선택, 통화 중, 알림 든 펫 제외, 토벌과 🎉, 드문 물건, 다섯 공격과 던지기 20% 이하, 클릭으로 마지막 타 뒤 🎉, 다른 모니터로 건너가 싸움, 쿵, 제한 시간, 통화로 물러남, 클릭 켜기/끄기, 무기 명중, 그림과 체력바).
 - **일정 알림 때 몬스터** (이슈 #6 3단계): 메뉴 **Raid ▸ Monster At Schedule Alerts / 일정 알림 때 몬스터**(기본 꺼짐). 일정 말풍선이 있는 플랫폼(`AppMenuHost.supportsSchedules`, 맥)에서만 보임. `ScheduleAnnouncer`가 알림에 때(`ScheduleNotice.occasion`: 10분 전 `soon`·시작 `now`·할 일 `todo`)를 붙이고, `PetRoster.announce` → `RaidCoordinator.heard`가 `soon`일 때만 소환(로그 `📅 schedule alert summons a monster`). 레이드는 90초라 일정 시작 전에 끝남. 시작·할 일·AI ✋·다시 띄운 알림은 부르지 않음. 알림 말풍선은 평소처럼 다른 펫이 전하고, 알림을 든 펫은 레이드에 끼지 않음. 통화 중이면 소환되지 않음.
 
 ## 7. 스킨

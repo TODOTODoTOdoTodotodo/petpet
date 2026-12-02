@@ -1,0 +1,16 @@
+{
+  "name": "GiantSpirit",
+  "skill": "big_jump",
+  "facing": "west",
+  "source": "Assets/Sources/NinjaAdventure/GiantSpirit",
+  "frame": [50, 50],
+  "crop": [1, 1, 48, 48],
+  "canvas": 48,
+  "rest": "Idle",
+  "animations": {
+    "Idle": { "file": "Idle.png" },
+    "Walking": { "file": "Idle.png" },
+    "swing_attack": { "file": "Hit.png" }
+  },
+  "credit": { "author": "Pixel-boy and AAA", "url": "https://pixel-boy.itch.io/ninja-adventure-asset-pack", "license": "CC0 1.0" }
+}

@@ -1,14 +1,15 @@
 import Foundation
 
-/// This object is responsible for a raid: bringing a monster about five times a pet's size (never taller than 40% of
-/// the display) onto the floor of the display the user is on when summoned, sending every free resident pet at it,
-/// applying the pets' blows, thrown weapons and (only when the user turned it on) the user's clicks to its health,
-/// flinging nearby pets when it stomps, cheering and dropping a rare item when it falls, and sending it away after
-/// 90 seconds or at once when a call starts. Nothing starts during a call. When turned on, a schedule's 10-minutes-before
-/// notice also summons one, so the fight is over well before the event starts.
+/// This object is responsible for a raid: bringing a monster of a random kind, about five times a pet's size (never
+/// taller than 40% of its display), in from a random side of a random display's floor, sending every free resident pet
+/// at it (pets on other displays cross over), applying the pets' blows, leaps, stomps, charges, thrown weapons and
+/// (only when the user turned it on) the user's clicks to its health, flinging nearby pets when it stomps, cheering
+/// and dropping a rare item when it falls (however the last blow landed), and sending it away after 90 seconds or at
+/// once when a call starts. Nothing starts during a call. When turned on, a schedule's 10-minutes-before notice also
+/// summons one, so the fight is over well before the event starts.
 final class RaidCoordinator {
-    /// 몬스터 모습 (없으면 소환하지 않음)
-    var bossLook: (() -> PetAppearance?)?
+    /// 고를 수 있는 몬스터 모습들 (비면 소환하지 않음)
+    var bossLooks: (() -> [PetAppearance])?
     /// 사용자가 몬스터를 눌러 거들 수 있는지 (켜면 몬스터 위에서는 마우스를 받음)
     var acceptsClicks = false
     /// 일정 10분 전 알림 때 몬스터를 부를지 (메뉴, 기본 꺼짐, 일정 말풍선이 있는 맥만)
@@ -18,6 +19,8 @@ final class RaidCoordinator {
     private var summonRequested = false
     private var elapsed: TimeInterval = 0
     private var hasCelebrated = false
+    /// 이번 레이드에서 펫들이 낸 공격 종류별 횟수 (끝날 때 기록)
+    private(set) var tally: [RaidAttack: Int] = [:]
 
     /// 레이드 결과
     enum Outcome: Equatable {
@@ -35,18 +38,20 @@ final class RaidCoordinator {
     static let healthRange: ClosedRange<Double> = 100...400
     /// 이 시간 안에 쓰러뜨리지 못하면 떠남
     static let timeLimit: TimeInterval = 90
-    /// 피해량: 펫 공격, 던진 무기, 사용자 클릭
+    /// 피해량: 휘두르기, 던진 무기, 사용자 클릭
     static let meleeDamage: ClosedRange<Double> = 2...4
     static let throwDamage: ClosedRange<Double> = 1...3
     static let clickDamage: Double = 2
     static let cheerText = "🎉"
-    /// 기본 몬스터 스킨 이름 (Assets/Bosses)
-    static let bossName = "DemonCyclop"
     static let stompText = Chatter.dizzy
+    /// 펫의 공격이 닿을 때 때린 펫이 외침
+    static let hitText = SparBehavior.hitText
 
     var isActive: Bool { boss != nil }
     /// 맞을 수 있는 몬스터
     var liveBoss: RaidBoss? { boss?.isAlive == true ? boss : nil }
+    /// 방금 쓰러졌지만 아직 축하 전 (틱 밖에서 클릭으로 쓰러뜨린 경우 펫들이 쉬러 가지 않고 기다림)
+    var awaitsCheer: Bool { boss?.phase == .defeated && !hasCelebrated }
 
     /// 메뉴 "몬스터 소환": 다음 틱에 내보냄 (이미 있거나 통화 중이면 무시)
     func summon() {
@@ -60,11 +65,10 @@ final class RaidCoordinator {
         summon()
     }
 
-    /// screenID: 사용자가 보고 있는 모니터 (없으면 첫 모니터)
-    func step(dt: TimeInterval, pets: [Pet], world: World, planner: BehaviorPlanner, quiet: Bool, screenID: UInt32?) -> Outcome? {
+    func step(dt: TimeInterval, pets: [Pet], world: World, planner: BehaviorPlanner, quiet: Bool) -> Outcome? {
         if summonRequested {
             summonRequested = false
-            spawn(pets: pets, world: world, planner: planner, quiet: quiet, screenID: screenID)
+            spawn(pets: pets, world: world, planner: planner, quiet: quiet)
         }
         guard let boss else { return nil }
         boss.takesClicks = acceptsClicks
@@ -82,11 +86,13 @@ final class RaidCoordinator {
             hasCelebrated = true
             cheer(pets)
             outcome = .won(screenID: boss.screenID)
-            onEvent?("🏆 monster defeated in \(Int(elapsed))s")
+            onEvent?("🏆 monster defeated in \(Int(elapsed))s, attacks \(tallyText)")
         }
         if boss.isGone {
             self.boss = nil
-            if !hasCelebrated { onEvent?("👋 monster left after \(Int(elapsed))s, health \(Int(boss.health.value))") }
+            if !hasCelebrated {
+                onEvent?("👋 monster left after \(Int(elapsed))s, health \(Int(boss.health.value)), attacks \(tallyText)")
+            }
             return outcome ?? .ended
         }
         if boss.isAlive && !quiet { enlist(pets) }
@@ -95,12 +101,22 @@ final class RaidCoordinator {
 
     // MARK: - Hits
 
-    /// 펫의 공격이 닿음: 몬스터는 멈춰 떨고 체력이 줄며, 때린 펫도 잠깐 멈춤. 맞힐 몬스터가 없으면 false
+    /// 펫의 공격이 닿음: 몬스터는 멈춰 떨고 체력이 줄며, 때린 펫도 잠깐 멈추고 💥. 맞힐 몬스터가 없으면 false
     @discardableResult
     func strike(from pet: Pet, damage: Double) -> Bool {
         guard let boss = liveBoss, boss.hit(damage) else { return false }
         pet.landedHit()
+        pet.say(Self.hitText, for: 0.5)
         return true
+    }
+
+    /// 펫이 공격을 시작함 (종류별 횟수만 셈)
+    func record(_ attack: RaidAttack) {
+        tally[attack, default: 0] += 1
+    }
+
+    private var tallyText: String {
+        RaidAttack.allCases.map { "\($0.rawValue) \(tally[$0] ?? 0)" }.joined(separator: ", ")
     }
 
     /// 던진 무기가 그 자리에 닿음: 몬스터 몸 위면 피해. 맞혔으면 true
@@ -123,28 +139,36 @@ final class RaidCoordinator {
 
     // MARK: - Steps
 
-    private func spawn(pets: [Pet], world: World, planner: BehaviorPlanner, quiet: Bool, screenID: UInt32?) {
+    private func spawn(pets: [Pet], world: World, planner: BehaviorPlanner, quiet: Bool) {
         guard boss == nil else { return }
         guard !quiet else {
             onEvent?("🤫 monster not summoned during a call")
             return
         }
-        guard let look = bossLook?(),
-              let screen = screenID.flatMap({ id in world.screens.first { $0.id == id } }) ?? world.screens.first else { return }
+        // 종류, 모니터, 들어오는 쪽 모두 무작위
+        guard let look = Self.pick(bossLooks?() ?? [], planner: planner),
+              let screen = Self.pick(world.screens, planner: planner) else { return }
+        let side: Facing = planner.chance(0.5) ? .west : .east
+        let traits = BossTraits.of(look.name)
         let petScale = pets.first { $0.role == .resident }?.scale ?? 1.5
-        let scale = min(petScale * Self.sizeFactor, screen.visibleFrame.height * Self.maxScreenShare / max(look.body.height, 1))
-        // 펫이 적은 쪽 끝에서 들어옴
-        let nearby = pets.filter { screen.frame.contains(CGPoint(x: $0.position.x, y: $0.position.y + 1)) }
-        let middle = nearby.isEmpty ? screen.frame.midX : nearby.map(\.position.x).reduce(0, +) / CGFloat(nearby.count)
-        let side: Facing = middle < screen.visibleFrame.midX ? .east : .west
+        let scale = min(petScale * Self.sizeFactor * traits.size,
+                        screen.visibleFrame.height * Self.maxScreenShare / max(look.body.height, 1))
         let residents = Double(pets.filter { $0.role == .resident }.count)
-        let health = min(max(residents * Self.healthPerPet, Self.healthRange.lowerBound), Self.healthRange.upperBound)
-        boss = RaidBoss(appearance: look, scale: scale, screen: screen, from: side, health: health) {
+        let health = min(max(residents * Self.healthPerPet, Self.healthRange.lowerBound), Self.healthRange.upperBound) * traits.health
+        boss = RaidBoss(appearance: look, scale: scale, screen: screen, from: side, health: health, speed: traits.speed) {
             planner.uniform(0, 1)
         }
         elapsed = 0
         hasCelebrated = false
-        onEvent?("👹 monster summoned on \(screen.name) from the \(side == .west ? "left" : "right"), scale \(String(format: "%.1f", scale))")
+        tally = [:]
+        onEvent?("👹 \(look.name) summoned on \(screen.name) from the \(side == .west ? "left" : "right"), "
+                 + "scale \(String(format: "%.1f", scale)), health \(Int(health))")
+    }
+
+    /// 목록에서 하나를 고름 (하나뿐이면 난수를 쓰지 않음)
+    private static func pick<Element>(_ list: [Element], planner: BehaviorPlanner) -> Element? {
+        guard list.count > 1 else { return list.first }
+        return list[min(Int(planner.uniform(0, Double(list.count))), list.count - 1)]
     }
 
     /// 한가한 기본 펫을 레이드에 보냄. 자던 펫은 깨어 ❗

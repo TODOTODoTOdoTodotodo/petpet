@@ -109,7 +109,7 @@ final class WindowsApp {
         roster.notices.onEvent = log
         roster.raid.onEvent = log
         log("👹 Loaded monsters: \(bosses.names.joined(separator: ", "))")
-        roster.raid.bossLook = { [weak self] in self?.bosses.skins[RaidCoordinator.bossName] ?? self?.bosses.skins.values.first }
+        roster.raid.bossLooks = { [weak self] in self?.bosses.names.compactMap { self?.bosses.skins[$0] } ?? [] }
         roster.agents.onBringForward = { [unowned self] app in
             let done = self.agentHosts.bringForward(app)
             self.broughtForward.asked += 1

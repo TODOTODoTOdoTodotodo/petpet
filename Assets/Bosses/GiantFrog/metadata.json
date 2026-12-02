@@ -1,0 +1,49 @@
+{
+  "deskpet" : {
+    "credit" : {
+      "author" : "Pixel-boy and AAA",
+      "license" : "CC0 1.0",
+      "url" : "https://pixel-boy.itch.io/ninja-adventure-asset-pack"
+    },
+    "generator" : "SpriteForge",
+    "import" : "Assets/Bosses/GiantFrog.import.json",
+    "skill" : "big_jump"
+  },
+  "states" : [
+    {
+      "frames" : {
+        "animations" : {
+          "Idle" : {
+            "west" : [
+              "animations/Idle/west/frame_000.png",
+              "animations/Idle/west/frame_001.png",
+              "animations/Idle/west/frame_002.png",
+              "animations/Idle/west/frame_003.png",
+              "animations/Idle/west/frame_004.png"
+            ]
+          },
+          "swing_attack" : {
+            "west" : [
+              "animations/swing_attack/west/frame_000.png",
+              "animations/swing_attack/west/frame_001.png",
+              "animations/swing_attack/west/frame_002.png"
+            ]
+          },
+          "Walking" : {
+            "west" : [
+              "animations/Walking/west/frame_000.png",
+              "animations/Walking/west/frame_001.png",
+              "animations/Walking/west/frame_002.png",
+              "animations/Walking/west/frame_003.png",
+              "animations/Walking/west/frame_004.png",
+              "animations/Walking/west/frame_005.png"
+            ]
+          }
+        },
+        "rotations" : {
+          "west" : "rotations/west.png"
+        }
+      }
+    }
+  ]
+}

@@ -214,8 +214,7 @@ final class PetRoster: NoticeBoard {
         affection.step(dt: dt, pets: pets, idleSeconds: idleSeconds)
         agents.step(pets: pets, world: world, board: self, planner: planner, quiet: isQuiet)
         notices.step(dt: dt, pets: pets, world: world, quiet: isQuiet)
-        if case .won(let screenID) = raid.step(dt: dt, pets: pets, world: world, planner: planner, quiet: isQuiet,
-                                                screenID: follow.activeScreenID) {
+        if case .won(let screenID) = raid.step(dt: dt, pets: pets, world: world, planner: planner, quiet: isQuiet) {
             rewardRaid(on: screenID, in: world)
         }
         dismissDeliveredMessengers()
