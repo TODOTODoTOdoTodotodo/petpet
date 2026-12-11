@@ -98,20 +98,22 @@ final class BehaviorPlanner {
             let direction: Facing = targetX > pet.position.x ? .east : .west
             return WalkBehavior(name: "followingCursor", direction: direction, speed: walkSpeed, duration: 8, targetX: targetX)
         }
-        if let friendX = friendTarget(for: pet, friends: context.friends), random.chance(0.2) {
+        // 모자 옵션이 평소 비중을 기울임 (모자가 없으면 모두 1)
+        let gear = pet.loadout
+        if let friendX = friendTarget(for: pet, friends: context.friends), random.chance(Self.followFriendChance * gear.everyday(.followFriend)) {
             let direction: Facing = friendX > pet.position.x ? .east : .west
             return WalkBehavior(name: "followingFriend", direction: direction, speed: walkSpeed, duration: 10, targetX: friendX)
         }
 
         var options: [(weight: Double, make: () -> PetBehavior)] = [
             (40, { WalkBehavior(direction: self.strollDirection(for: pet, in: world), speed: walkSpeed, duration: self.strollDuration()) }),
-            (8 * vigor.leapFactor, { WalkBehavior(name: "sprinting", direction: self.strollDirection(for: pet, in: world),
+            (8 * vigor.leapFactor * gear.everyday(.sprint), { WalkBehavior(name: "sprinting", direction: self.strollDirection(for: pet, in: world),
                                                   speed: PetPhysics.sprintSpeed, duration: self.random.uniform(0.8, 1.6)) }),
             (14, { IdleBehavior(duration: self.random.uniform(1.5, 3.0), lookAtUser: true) }),
-            (12 * vigor.restFactor, { self.tiredRest(for: pet, vigor: vigor) }),
+            (12 * vigor.restFactor * gear.everyday(.rest), { self.tiredRest(for: pet, vigor: vigor) }),
         ]
         if canJump(pet, in: world) {
-            options.append((12 * vigor.leapFactor, {
+            options.append((12 * vigor.leapFactor * gear.everyday(.jump), {
                 // 친밀도 Lv.3부터 가끔 공중제비 (레벨이 낮으면 난수를 쓰지 않음)
                 let flip = pet.level >= Self.somersaultLevel && self.random.chance(Self.somersaultChance)
                 return AirborneBehavior.jumping(toward: pet.facing, motionScale: pet.motionScale, somersault: flip)
@@ -124,13 +126,16 @@ final class BehaviorPlanner {
             options.append((10 * vigor.leapFactor, { ActBehavior() }))
         }
         if let leap = focusLeap(for: pet, in: world, context: context) {
-            options.append((Self.focusLeapWeight * vigor.leapFactor, { leap }))
+            options.append((Self.focusLeapWeight * vigor.leapFactor * gear.everyday(.skillLeap), { leap }))
         }
         if let cling = clingLeap(for: pet, to: overheadUnderside(of: pet, in: world), in: world, context: context) {
-            options.append((Self.clingWeight * vigor.leapFactor, { cling }))
+            options.append((Self.clingWeight * vigor.leapFactor * gear.everyday(.cling), { cling }))
         }
         return pick(options.filter { $0.weight > 0 })
     }
+
+    /// 친구 쪽으로 걸어갈 확률 (모자 옵션이 곱함)
+    static let followFriendChance = 0.2
 
     /// 알림을 든 펫이 쉬고 나서 분주한 동작을 고를 확률
     static let busyChance = 0.75
@@ -197,7 +202,7 @@ final class BehaviorPlanner {
         var options: [(weight: Double, make: () -> PetBehavior)] = []
         if let hop { options.append((Self.leapfrogWeight, { hop })) }
         if context.allowsDuels && blocker.isJumpable && blocker.heading == nil {
-            options.append((Self.duelWeight, { ChallengeBehavior(opponent: blocker, fallback: hop) }))
+            options.append((Self.duelWeight * pet.loadout.everyday(.duel), { ChallengeBehavior(opponent: blocker, fallback: hop) }))
         }
         if targetX == nil {
             options.append((Self.turnBackWeight, {

@@ -6,7 +6,8 @@ import Foundation
 /// (only when the user turned it on) the user's clicks to its health, flinging nearby pets when it stomps, cheering
 /// and dropping a rare item when it falls (however the last blow landed), and sending it away after 90 seconds or at
 /// once when a call starts. Nothing starts during a call. When turned on, a schedule's 10-minutes-before notice also
-/// summons one, so the fight is over well before the event starts.
+/// summons one, so the fight is over well before the event starts. It also gathers the fighters' party-wide gear
+/// effects (a calmer, slower monster; shorter rests and a 📣 rally) and passes a ribbon-wearer's ♪ cheer on as one stronger blow.
 final class RaidCoordinator {
     /// 고를 수 있는 몬스터 모습들 (비면 소환하지 않음)
     var bossLooks: (() -> [PetAppearance])?
@@ -21,6 +22,14 @@ final class RaidCoordinator {
     private var hasCelebrated = false
     /// 이번 레이드에서 펫들이 낸 공격 종류별 횟수 (끝날 때 기록)
     private(set) var tally: [RaidAttack: Int] = [:]
+    /// 싸우는 펫들의 모자 옵션이 모두에게 거는 효과 (틱마다 다시 모음)
+    private(set) var aura = RaidAura.none
+    /// 이번 레이드에서 왕관 호령을 했는지
+    private var hasRallied = false
+    /// 응원받은 펫 → 다음 한 번 더할 피해 (리본)
+    private var boosts: [String: Double] = [:]
+    /// 응원한 펫 → 마지막 응원 시각 (레이드 경과 시간)
+    private var lastCheers: [String: TimeInterval] = [:]
 
     /// 레이드 결과
     enum Outcome: Equatable {
@@ -46,6 +55,10 @@ final class RaidCoordinator {
     static let stompText = Chatter.dizzy
     /// 펫의 공격이 닿을 때 때린 펫이 외침
     static let hitText = SparBehavior.hitText
+    /// 왕관 호령, 리본 응원 말풍선과 응원 피해
+    static let rallyText = "📣"
+    static let cheerNote = "♪"
+    static let cheerBoost: Double = 1
 
     var isActive: Bool { boss != nil }
     /// 맞을 수 있는 몬스터
@@ -78,6 +91,7 @@ final class RaidCoordinator {
         } else if elapsed >= Self.timeLimit {
             boss.leave(quickly: false)
         }
+        gear(pets, boss: boss)
         if let stomp = boss.step(dt: dt, in: world) {
             knock(pets, by: stomp, of: boss, planner: planner)
         }
@@ -104,7 +118,7 @@ final class RaidCoordinator {
     /// 펫의 공격이 닿음: 몬스터는 멈춰 떨고 체력이 줄며, 때린 펫도 잠깐 멈추고 💥. 맞힐 몬스터가 없으면 false
     @discardableResult
     func strike(from pet: Pet, damage: Double) -> Bool {
-        guard let boss = liveBoss, boss.hit(damage) else { return false }
+        guard let boss = liveBoss, boss.hit(damage + takeBoost(for: pet.id)) else { return false }
         pet.landedHit()
         pet.say(Self.hitText, for: 0.5)
         return true
@@ -119,10 +133,20 @@ final class RaidCoordinator {
         RaidAttack.allCases.map { "\($0.rawValue) \(tally[$0] ?? 0)" }.joined(separator: ", ")
     }
 
-    /// 던진 무기가 그 자리에 닿음: 몬스터 몸 위면 피해. 맞혔으면 true
-    func absorbs(_ point: CGPoint, damage: Double) -> Bool {
+    /// 던진 무기가 그 자리에 닿음: 몬스터 몸 위면 피해(던진 펫이 응원받았으면 더함). 맞혔으면 true
+    func absorbs(_ point: CGPoint, damage: Double, from throwerID: String? = nil) -> Bool {
         guard let boss = liveBoss, boss.bodyRect.insetBy(dx: -4, dy: -4).contains(point) else { return false }
-        return boss.hit(damage)
+        return boss.hit(damage + (throwerID.map(takeBoost) ?? 0))
+    }
+
+    /// 응원받은 피해를 한 번 쓰고 지움
+    private func takeBoost(for petID: String) -> Double {
+        boosts.removeValue(forKey: petID) ?? 0
+    }
+
+    /// 응원받아 다음 한 번 더할 피해 (검사용)
+    func boost(of petID: String) -> Double {
+        boosts[petID] ?? 0
     }
 
     /// 그 점을 누르면 몬스터를 거드는지 (켰을 때, 몬스터 몸 위)
@@ -161,6 +185,10 @@ final class RaidCoordinator {
         elapsed = 0
         hasCelebrated = false
         tally = [:]
+        aura = .none
+        hasRallied = false
+        boosts = [:]
+        lastCheers = [:]
         onEvent?("👹 \(look.name) summoned on \(screen.name) from the \(side == .west ? "left" : "right"), "
                  + "scale \(String(format: "%.1f", scale)), health \(Int(health))")
     }
@@ -199,6 +227,33 @@ final class RaidCoordinator {
             flung.append(pet.id)
         }
         onEvent?("💥 monster stomp" + (flung.isEmpty ? "" : ": \(flung.joined(separator: ", ")) flung"))
+    }
+
+    // MARK: - Gear
+
+    /// 싸우는 펫들의 모자 옵션: 모두에게 거는 효과를 모아 몬스터 걸음에 반영하고, 왕관 호령(한 번)과 리본 응원을 함
+    private func gear(_ pets: [Pet], boss: RaidBoss) {
+        let fighters = pets.filter { $0.behavior is RaidAttackBehavior }
+        var next = RaidAura.none
+        fighters.forEach { $0.loadout.shape(&next) }
+        aura = next
+        boss.pace = aura.bossPace
+        if aura.rallies && !hasRallied, let leader = fighters.first(where: { $0.loadout.leadsTrain }) {
+            hasRallied = true
+            leader.say(Self.rallyText, for: 1.2)
+            onEvent?("\(Self.rallyText) [\(leader.id)] rallies")
+        }
+        for pet in fighters {
+            guard let interval = pet.loadout.cheerInterval, (pet.behavior as? RaidAttackBehavior)?.isResting == true,
+                  elapsed - (lastCheers[pet.id] ?? -.infinity) >= interval else { continue }
+            let friends = fighters.filter { $0 !== pet && boosts[$0.id] == nil }
+            guard let friend = friends.min(by: { abs($0.position.x - pet.position.x) < abs($1.position.x - pet.position.x) })
+            else { continue }
+            lastCheers[pet.id] = elapsed
+            boosts[friend.id] = Self.cheerBoost
+            pet.say(Self.cheerNote, for: 0.8)
+            onEvent?("\(Self.cheerNote) [\(pet.id)] cheers \(friend.id)")
+        }
     }
 
     /// 이김: 싸우던 펫들이 🎉 하고 깡충

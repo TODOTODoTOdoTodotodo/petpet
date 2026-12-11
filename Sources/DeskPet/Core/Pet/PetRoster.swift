@@ -327,7 +327,9 @@ final class PetRoster: NoticeBoard {
             // 몬스터 몸에 닿은 무기는 피해를 줌 (몬스터가 없으면 난수를 쓰지 않음)
             if raid.liveBoss != nil,
                raid.absorbs(projectile.position, damage: planner.uniform(RaidCoordinator.throwDamage.lowerBound,
-                                                                         RaidCoordinator.throwDamage.upperBound)) { continue }
+                                                                         RaidCoordinator.throwDamage.upperBound)
+                                + (pet(withID: projectile.throwerID)?.loadout.throwBonus ?? 0),
+                            from: projectile.throwerID) { continue }
             if planner.chance(Self.hitRemarkChance) {
                 pet(withID: projectile.throwerID)?.say(projectile.missed ? Self.missText : Self.hitText, for: 1.0)
             }

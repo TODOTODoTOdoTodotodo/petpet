@@ -35,6 +35,8 @@ final class RaidBoss {
     private(set) var phase: Phase = .entering
     private(set) var health: HealthGauge
     private(set) var animationElapsed: TimeInterval = 0
+    /// 걸음 배수 (꽃 화관 옵션, 레이드 조율자가 틱마다 둠)
+    var pace: CGFloat = 1
     /// 사용자가 눌러 거들 수 있는지 (레이드 조율자가 설정에 맞춰 둠. 무대가 마우스를 받을 영역을 정할 때 씀)
     var takesClicks = false
     private var hitStop = HitStop()
@@ -226,7 +228,7 @@ final class RaidBoss {
         guard let target = walkTarget else { return true }
         let gap = target - position.x
         if abs(gap) > 1 { facing = gap > 0 ? .east : .west }
-        let step = Self.walkSpeed * speed * speedFactor * CGFloat(dt)
+        let step = Self.walkSpeed * speed * speedFactor * pace * CGFloat(dt)
         if abs(gap) <= step {
             position.x = target
             walkTarget = nil

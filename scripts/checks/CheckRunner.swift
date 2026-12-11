@@ -42,6 +42,7 @@ struct CheckRunner {
         NoticePileChecks.run(check)
         HitStopChecks.run(check)
         RaidChecks.run(check)
+        GearChecks.run(check)
         HeadTrackerChecks.run(check, skinsDirectory: skins)
         AppMenuChecks.run(check, skinsDirectory: skins)
 

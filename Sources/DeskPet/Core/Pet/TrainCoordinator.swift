@@ -1,7 +1,8 @@
 import Foundation
 
 /// This object is responsible for starting a pet train now and then: when two or more free pets share a ledge
-/// and there is room ahead, the front-most one becomes the engine heading toward the open side, and the others
+/// and there is room ahead, the front-most one becomes the engine heading toward the open side (or toward the end a
+/// crown-wearing leader stands at, so it leads), and the others
 /// nearby line up behind it in order of distance, each following the pet in front of it.
 final class TrainCoordinator {
     /// 이만큼 모이면 (기관차 포함)
@@ -45,7 +46,7 @@ final class TrainCoordinator {
         let xs = group.map(\.position.x)
         let roomEast = ledge.maxX - (xs.max() ?? 0)
         let roomWest = (xs.min() ?? 0) - ledge.minX
-        let direction: Facing = roomEast >= roomWest ? .east : .west
+        let direction = Self.direction(for: group, roomEast: roomEast, roomWest: roomWest, minimum: sample.motionScale * Self.minimumRun)
         let sign = direction.sign
         guard let engine = group.max(by: { sign * $0.position.x < sign * $1.position.x }) else { return false }
         let stopX = (direction == .east ? ledge.maxX : ledge.minX) - sign * (engine.bodyHalfWidth + 8 * engine.motionScale)
@@ -65,6 +66,16 @@ final class TrainCoordinator {
         }
         onEvent?("🚂 [\(engine.id)] leads \(cars.map(\.id).joined(separator: ", ")) \(direction.rawValue)")
         return true
+    }
+
+    /// 앞쪽 자리가 더 넓은 쪽. 다만 왕관(대장 옵션) 펫이 무리의 한쪽 끝이고 그쪽에 자리가 있으면 그쪽 (그 펫이 기관차)
+    private static func direction(for group: [Pet], roomEast: CGFloat, roomWest: CGFloat, minimum: CGFloat) -> Facing {
+        let roomy: Facing = roomEast >= roomWest ? .east : .west
+        guard let leader = group.first(where: { $0.loadout.leadsTrain }) else { return roomy }
+        let xs = group.map(\.position.x)
+        if leader.position.x >= (xs.max() ?? 0), roomEast >= minimum { return .east }
+        if leader.position.x <= (xs.min() ?? 0), roomWest >= minimum { return .west }
+        return roomy
     }
 
     /// 기관차부터 뒤 칸 순서의 펫들

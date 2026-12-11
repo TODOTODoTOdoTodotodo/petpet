@@ -19,7 +19,8 @@ enum RaidAttack: String, CaseIterable {
 /// blows. Beside the monster it mostly swings, now and then leaps up with a somersault, jumps onto the monster's head
 /// to stomp it, backs off and charges with a dust trail, and only rarely throws its weapon. From a window ledge near the
 /// monster it sometimes throws from there and otherwise comes down; when a wall blocks the way it throws. When the
-/// monster has just fallen it waits for the cheer, otherwise it rests once the monster is gone.
+/// monster has just fallen it waits for the cheer, otherwise it rests once the monster is gone. The pet's gear options
+/// (its loadout) tilt which attack it picks and tune its speed, rests, recoil, stomp height and what it throws.
 final class RaidAttackBehavior: PetBehavior {
     let name = "raiding"
     private weak var raid: RaidCoordinator?
@@ -75,6 +76,10 @@ final class RaidAttackBehavior: PetBehavior {
     private var spread: CGFloat = 0
     /// 창 위에서 내려가기로 했는지 (다가가기 한 번에 한 번만 정함)
     private var descends: Bool?
+    /// 아직 한 번도 공격을 시작하지 않았는지 (왕관 호령이면 첫 다가가기를 뜀)
+    private var firstApproach = true
+    /// 장비 옵션 (레이드에 들어올 때 정함)
+    private var gear = Loadout.empty
 
     /// 휘두르기·던지기 한 번 시간과 닿는(놓는) 순간
     static let swingTime: TimeInterval = 0.6
@@ -112,6 +117,8 @@ final class RaidAttackBehavior: PetBehavior {
     static let restRange: ClosedRange<Double> = 0.5...1.2
     /// 이보다 오래 다가가도 닿지 못하면 그 자리에서 던짐
     static let approachLimit: TimeInterval = 10
+    /// 곁에서 고르는 던지기 확률 상한 (장비 옵션으로 늘어도)
+    static let maxThrowShare = 0.35
     /// 바닥이 아닌 곳(창 위)에서 이 가로 거리 안이면 던질지 정함 (기준 크기)
     static let ledgeThrowReach: CGFloat = 500
     /// 이보다 멀면 뜀 (기준 크기)
@@ -135,6 +142,12 @@ final class RaidAttackBehavior: PetBehavior {
             }
         case .approaching, .resting: return nil
         }
+    }
+
+    /// 한 번 치고 쉬는 중인지 (리본 응원 때 봄)
+    var isResting: Bool {
+        if case .resting = move { return true }
+        return false
     }
 
     var animation: AnimationKind {
@@ -185,6 +198,7 @@ final class RaidAttackBehavior: PetBehavior {
     func begin(_ pet: Pet) {
         pet.velocity = .zero
         usesAction = pet.appearance.supports(.act)
+        gear = pet.loadout
         // 이름 글자로 정해 매번 같은 펫은 같은 거리에
         spread = CGFloat(pet.id.unicodeScalars.reduce(0) { $0 + Int($1.value) } % 5) * 9
     }
@@ -217,7 +231,7 @@ final class RaidAttackBehavior: PetBehavior {
             if !thrown && now >= Self.releaseAt {
                 released = true
                 pet.facing = target.x >= pet.position.x ? .east : .west
-                pet.hurl(pet.appearance.skillStyle.projectile, at: target)
+                pet.hurl(gear.projectile(instead: pet.appearance.skillStyle.projectile), at: target)
             }
             move = now >= Self.throwTime ? rest(context) : .throwing(elapsed: now, thrown: released)
         case .backing(let left):
@@ -232,8 +246,9 @@ final class RaidAttackBehavior: PetBehavior {
         return nil
     }
 
+    /// 쉬는 시간: 장비 옵션과 모두에게 거는 효과(왕관)를 곱함
     private func rest(_ context: PetContext) -> Move {
-        .resting(left: Self.roll(Self.restRange, context))
+        .resting(left: Self.roll(Self.restRange, context) * gear.restPace * (raid?.aura.restPace ?? 1))
     }
 
     private static func roll(_ range: ClosedRange<Double>, _ context: PetContext) -> Double {
@@ -244,16 +259,29 @@ final class RaidAttackBehavior: PetBehavior {
 
     /// 곁에 붙었을 때 공격을 비율대로 고름
     private func pickAttack(_ context: PetContext) -> RaidAttack {
-        let total = Self.attackWeights.reduce(0) { $0 + $1.weight }
+        let weights = Self.weights(for: gear)
+        let total = weights.reduce(0) { $0 + $1.weight }
         var roll = context.planner.uniform(0, total)
-        for entry in Self.attackWeights {
+        for entry in weights {
             roll -= entry.weight
             if roll < 0 { return entry.attack }
         }
         return .swing
     }
 
+    /// 장비 옵션을 곱한 공격 비중. 던지기는 전체의 maxThrowShare를 넘지 않게 줄임 (모자가 없으면 기본 비중 그대로)
+    static func weights(for gear: Loadout) -> [(attack: RaidAttack, weight: Double)] {
+        var weights = attackWeights.map { (attack: $0.attack, weight: $0.weight * gear.raidWeight($0.attack)) }
+        let others = weights.filter { $0.attack != .throw }.reduce(0) { $0 + $1.weight }
+        if let index = weights.firstIndex(where: { $0.attack == .throw }) {
+            let cap = others * maxThrowShare / (1 - maxThrowShare)
+            if weights[index].weight > cap { weights[index].weight = cap }
+        }
+        return weights
+    }
+
     private func start(_ attack: RaidAttack, _ pet: Pet, boss: RaidBoss, in world: World) {
+        firstApproach = false
         pet.facing = boss.position.x >= pet.position.x ? .east : .west
         direction = pet.facing
         approachTime = 0
@@ -270,7 +298,7 @@ final class RaidAttackBehavior: PetBehavior {
         case .stomp:
             let head = CGPoint(x: boss.position.x, y: boss.bodyRect.maxY)
             let climb = max(head.y - pet.position.y, 0)
-            let rise = climb * 0.5 + Self.stompClearance * pet.motionScale
+            let rise = climb * 0.5 + (Self.stompClearance + gear.stompLift) * pet.motionScale
             let time = min(max(Self.stompTime.lowerBound + Double(climb) / 900, Self.stompTime.lowerBound), Self.stompTime.upperBound)
             takeOff(pet, Flight(purpose: .stomp, from: pet.position, to: head, rise: rise, duration: time))
         case .charge:
@@ -372,7 +400,7 @@ final class RaidAttackBehavior: PetBehavior {
         let reach = boss.bodyHalfWidth * 0.8 + pet.bodyHalfWidth * 0.5
         if abs(boss.position.x - pet.position.x) <= reach {
             raid?.strike(from: pet, damage: Self.roll(Self.chargeDamage, context))
-            let backX = clamped(pet.position.x - toward.sign * Self.recoilDistance * pet.motionScale, pet, in: world)
+            let backX = clamped(pet.position.x - toward.sign * Self.recoilDistance * gear.recoilPace * pet.motionScale, pet, in: world)
             pet.support = nil
             move = .flying(landing(from: pet.position, toward: backX, on: pet.position.y,
                                    rise: Self.recoilRise * pet.motionScale, time: Self.recoilTime))
@@ -425,7 +453,8 @@ final class RaidAttackBehavior: PetBehavior {
         }
         pet.facing = gap > 0 ? .east : .west
         direction = pet.facing
-        speed = abs(gap) > Self.runDistance * k ? PetPhysics.sprintSpeed : PetPhysics.walkSpeed * 1.2
+        let rallied = firstApproach && raid?.aura.rallies == true
+        speed = (abs(gap) > Self.runDistance * k || rallied ? PetPhysics.sprintSpeed : PetPhysics.walkSpeed * 1.2) * gear.approachPace
         let sign = pet.facing.sign
         let step = speed * k * CGFloat(dt)
         let nextX = pet.position.x + sign * (onBossFloor ? min(step, abs(gap)) : step)

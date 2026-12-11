@@ -104,10 +104,11 @@ final class CollectionMenu: MenuCommandHandler {
         MenuIcon(name: "hat." + hat.id, rows: hat.rows, palette: hat.palette, silhouette: silhouette)
     }
 
-    /// 얻은 모자는 이름(새 모자면 표시), 못 얻은 모자는 조건과 모은 수
+    /// 얻은 모자는 이름과 옵션(새 모자면 표시), 못 얻은 모자는 조건과 모은 수
     private func hatLine(_ hat: HatKind, in language: MenuLanguage) -> String {
         if treasury.isUnlocked(hat) {
-            return hat.name(in: language) + (treasury.newHats.contains(hat.id) ? " \(MenuText.newMark.text(in: language))" : "")
+            // 얻은 모자는 옵션 이름과 효과까지
+            return HatPerks.label(of: hat, in: language) + (treasury.newHats.contains(hat.id) ? " \(MenuText.newMark.text(in: language))" : "")
         }
         let goal: String
         switch hat.condition {
@@ -203,7 +204,8 @@ final class CollectionMenu: MenuCommandHandler {
         guard let pet = resident(keeperID: keeperID), treasury.wear(hat, on: keeperID) else { return }
         pet.hat = hat
         store.save(treasury)
-        onEvent?("🎩 [\(pet.id)] wears \(hat?.id ?? "nothing")")
+        let perk = hat.flatMap(HatPerks.perk).map { " (\($0.id))" } ?? ""
+        onEvent?("🎩 [\(pet.id)] wears \(hat?.id ?? "nothing")\(perk)")
         onChange?()
     }
 
