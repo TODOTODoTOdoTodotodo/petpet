@@ -1,8 +1,9 @@
 import Foundation
 
 /// This object is responsible for the cursor prank (off unless the user turns it on): when the mouse pointer has rested
-/// right by a free pet for a couple of seconds, that pet may snatch it and dash off with it for about a second.
-/// It says where the pointer should be while it is held, and gives it back the instant the user moves the mouse.
+/// right by a free pet for a couple of seconds, that pet may snatch it, dash off with it and keep carrying it around
+/// for as long as the user leaves mouse and keyboard alone. It says where the pointer should be while it is held,
+/// and gives it back the instant the user moves the mouse or presses a key, or quietly when a call starts.
 /// It never pranks during calls, right after typing, or more often than once every couple of minutes.
 final class CursorPrankCoordinator {
     /// 포인터가 이만큼 멈춰 있어야 잡음
@@ -21,7 +22,12 @@ final class CursorPrankCoordinator {
     static let minimumRoom: CGFloat = 60
 
     var isEnabled = false {
-        didSet { if !isEnabled { release() } }
+        didSet {
+            guard !isEnabled else { return }
+            // 계속 들고 다니는 행동은 스스로 끝나지 않으므로 메뉴에서 끄면 내려놓게 함
+            if let carrier, carrier.behavior is CursorCarryBehavior { carrier.switchTo(IdleBehavior(duration: 1, lookAtUser: true)) }
+            release()
+        }
     }
     /// 이번 틱에 포인터를 둘 자리 (펫이 쥐고 있을 때만)
     private(set) var heldCursor: CGPoint?
@@ -32,6 +38,8 @@ final class CursorPrankCoordinator {
     private var stillSince: TimeInterval = 0
     private var triedThisRest = false
     private var lastPrank: TimeInterval = -.infinity
+    /// 잡은 때 (그 뒤 키를 눌렀는지 가리기 위함)
+    private var grabbedAt: TimeInterval = 0
     var onEvent: ((String) -> Void)?
 
     /// cursor: 이번 틱 실제 포인터. sinceTyping: 마지막 키 누름 뒤 지난 시간
@@ -39,7 +47,7 @@ final class CursorPrankCoordinator {
               quiet: Bool, sinceTyping: TimeInterval) {
         clock += dt
         if let carrier {
-            hold(carrier, cursor: cursor)
+            hold(carrier, cursor: cursor, quiet: quiet, typedSinceGrab: sinceTyping < clock - grabbedAt)
             return
         }
         guard isEnabled, !quiet, let cursor else { return }
@@ -58,19 +66,25 @@ final class CursorPrankCoordinator {
         pet.switchTo(CursorCarryBehavior(direction: direction, duration: planner.uniform(0.9, 1.4)))
         carrier = pet
         lastPrank = clock
+        grabbedAt = clock
         heldCursor = CursorCarryBehavior.hand(of: pet)
         onEvent?("😆 [\(pet.id)] snatched the pointer, running \(direction.rawValue)")
     }
 
-    /// 쥐고 있는 동안: 사용자가 움직였으면 바로 돌려주고 펫은 깜짝, 펫이 다 달렸으면 놓음, 아니면 손 위치로
-    private func hold(_ pet: Pet, cursor: CGPoint?) {
-        guard pet.behavior is CursorCarryBehavior else {
+    /// 쥐고 있는 동안: 사용자가 마우스를 움직이거나 키를 눌렀으면 바로 돌려주고 펫은 깜짝,
+    /// 통화가 시작되거나 펫이 다른 행동으로 바뀌면 조용히 놓음, 아니면 손 위치로 (입력이 없는 한 계속)
+    private func hold(_ pet: Pet, cursor: CGPoint?, quiet: Bool, typedSinceGrab: Bool) {
+        guard pet.behavior is CursorCarryBehavior, !quiet else {
+            if pet.behavior is CursorCarryBehavior { pet.switchTo(IdleBehavior(duration: 1, lookAtUser: true)) }
             onEvent?("👋 [\(pet.id)] let the pointer go")
             return release()
         }
         // 포인터 위치가 한 틱 늦게 반영될 수 있어 지난 두 자리 모두에서 벗어나야 사용자가 움직인 것
         let placed = [heldCursor, previousHeld].compactMap { $0 }
-        if let cursor, !placed.isEmpty, placed.allSatisfy({ hypot(cursor.x - $0.x, cursor.y - $0.y) > Self.letGoDistance }) {
+        let moved = cursor.map { cursor in
+            !placed.isEmpty && placed.allSatisfy { hypot(cursor.x - $0.x, cursor.y - $0.y) > Self.letGoDistance }
+        } ?? false
+        if moved || typedSinceGrab {
             pet.say(Chatter.surprised, for: 1)
             pet.switchTo(IdleBehavior(duration: 1, lookAtUser: true))
             onEvent?("✋ [\(pet.id)] pointer taken back")

@@ -1,8 +1,9 @@
 import Foundation
 
 /// This object is responsible for checking the opt-in pointer prank: a pet snatches a pointer resting by it,
-/// dashes off holding it, lets go on its own or the instant the user moves the mouse, and never pranks
-/// when turned off, during calls, right after typing, or again too soon.
+/// dashes off holding it, keeps carrying it while the user stays idle, lets go the instant the user moves the mouse
+/// or presses a key (quietly for calls and the menu switch), and never pranks when turned off, during calls,
+/// right after typing, or again too soon.
 enum PrankChecks {
     static func run(_ check: Checker) {
         snatching(check)
@@ -52,16 +53,52 @@ enum PrankChecks {
                          "😆 하고 손에 쥠")
             let start = cursor
             var followed = true
+            let dashing = { (pet.behavior as? CursorCarryBehavior)?.isDashing == true }
             run(roster, in: world, cursor: &cursor, seconds: 3, until: {
                 if let held = roster.heldCursor, held != CursorCarryBehavior.hand(of: pet) { followed = false }
-                return roster.heldCursor == nil
+                return !dashing()
             })
             check.expect(followed && abs(cursor.x - start.x) > 60 && abs(cursor.x - start.x) < 300,
                          "1초쯤 달리며 포인터를 끌고 감", "\(cursor.x - start.x)")
-            check.expect(roster.heldCursor == nil && pet.speech?.text == CursorCarryBehavior.doneText, "다 달리면 😝 하고 놓음")
+            check.expect(roster.heldCursor != nil && pet.speech?.text == CursorCarryBehavior.doneText, "다 달리면 😝 하고 쥔 채 멈춤")
+            var xs: [CGFloat] = []
+            run(roster, in: world, cursor: &cursor, seconds: 40, until: {
+                if let held = roster.heldCursor, held != CursorCarryBehavior.hand(of: pet) { followed = false }
+                xs.append(pet.position.x)
+                return roster.heldCursor == nil
+            })
+            let span = (xs.max() ?? 0) - (xs.min() ?? 0)
+            check.expect(roster.heldCursor != nil && followed && pet.behavior is CursorCarryBehavior && span > 80,
+                         "입력이 없으면 40초 뒤에도 쥔 채 거닐고 포인터가 손을 따라감", "\(span)")
+            check.expect(pet.support != nil, "들고 다니는 동안 발판에서 떨어지지 않음")
+        }
+        do {
+            // 잡은 뒤 키를 누르면 돌려줌
+            let (roster, world, pet) = setup(seed: 120)
+            var cursor = CGPoint.zero
+            _ = restUntilSnatched(roster, world: world, pet: pet, cursor: &cursor)
+            run(roster, in: world, cursor: &cursor, seconds: 5)
+            run(roster, in: world, cursor: &cursor, seconds: Sim.dt, keyPresses: 1)
+            check.expect(roster.heldCursor == nil && !(pet.behavior is CursorCarryBehavior) && pet.speech?.text == Chatter.surprised,
+                         "잡은 뒤 키를 누르면 바로 돌려주고 깜짝", pet.behavior.name)
             let dropped = cursor
             run(roster, in: world, cursor: &cursor, seconds: 1)
             check.expect(cursor == dropped, "놓은 뒤에는 포인터를 건드리지 않음")
+        }
+        do {
+            // 통화가 시작되거나 메뉴에서 끄면 조용히 놓음
+            let (roster, world, pet) = setup(seed: 121)
+            var cursor = CGPoint.zero
+            _ = restUntilSnatched(roster, world: world, pet: pet, cursor: &cursor)
+            run(roster, in: world, cursor: &cursor, seconds: 2)
+            roster.isQuiet = true
+            run(roster, in: world, cursor: &cursor, seconds: Sim.dt * 2)
+            check.expect(roster.heldCursor == nil && !(pet.behavior is CursorCarryBehavior), "통화가 시작되면 놓음", pet.behavior.name)
+            let (offRoster, offWorld, offPet) = setup(seed: 122)
+            _ = restUntilSnatched(offRoster, world: offWorld, pet: offPet, cursor: &cursor)
+            offRoster.pranks.isEnabled = false
+            run(offRoster, in: offWorld, cursor: &cursor, seconds: Sim.dt * 2)
+            check.expect(offRoster.heldCursor == nil && !(offPet.behavior is CursorCarryBehavior), "메뉴에서 끄면 놓음", offPet.behavior.name)
         }
         do {
             let (roster, world, pet) = setup(seed: 112)
@@ -87,7 +124,7 @@ enum PrankChecks {
             var cursor = CGPoint.zero
             _ = restUntilSnatched(roster, world: world, pet: pet, cursor: &cursor)
             let start = pet.position.x
-            run(roster, in: world, cursor: &cursor, seconds: 3, until: { roster.heldCursor == nil })
+            run(roster, in: world, cursor: &cursor, seconds: 3, until: { (pet.behavior as? CursorCarryBehavior)?.isDashing != true })
             check.expect(start - pet.position.x > 60, "옆 펫이 막은 쪽이 아닌 빈 쪽으로 달아남", "\(pet.position.x - start)")
         }
         do {
@@ -95,9 +132,12 @@ enum PrankChecks {
             let (roster, world, pet) = setup(seed: 113, windows: [Sim.window(7, 700, 300, 260, 300)], y: 600)
             var cursor = CGPoint.zero
             _ = restUntilSnatched(roster, world: world, pet: pet, cursor: &cursor)
-            run(roster, in: world, cursor: &cursor, seconds: 3, until: { roster.heldCursor == nil })
-            check.expect(pet.perchWindowID == 7 && pet.position.x <= 960 - pet.bodyHalfWidth + 1 && pet.position.x >= 700 + pet.bodyHalfWidth - 1,
-                         "창 끝에서 멈추고 떨어지지 않음", "\(pet.position)")
+            var stayed = true
+            run(roster, in: world, cursor: &cursor, seconds: 20, until: {
+                if pet.perchWindowID != 7 || pet.position.x > 960 - pet.bodyHalfWidth + 1 || pet.position.x < 700 + pet.bodyHalfWidth - 1 { stayed = false }
+                return roster.heldCursor == nil
+            })
+            check.expect(stayed && roster.heldCursor != nil, "창 위에서 20초 들고 다녀도 끝에서 돌아서고 떨어지지 않음", "\(pet.position)")
         }
     }
 
@@ -130,7 +170,8 @@ enum PrankChecks {
             let (roster, world, pet) = setup(seed: 118)
             var cursor = CGPoint.zero
             _ = restUntilSnatched(roster, world: world, pet: pet, cursor: &cursor)
-            run(roster, in: world, cursor: &cursor, seconds: 3, until: { roster.heldCursor == nil })
+            run(roster, in: world, cursor: &cursor, seconds: 3)
+            run(roster, in: world, cursor: &cursor, seconds: Sim.dt * 3, nudge: CGVector(dx: 0, dy: 25))
             pet.switchTo(IdleBehavior(duration: 999))
             check.expect(!restUntilSnatched(roster, world: world, pet: pet, cursor: &cursor, tries: 20), "한 번 장난친 뒤 2분은 쉼")
         }
