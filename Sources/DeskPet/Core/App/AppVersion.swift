@@ -5,7 +5,7 @@ import Foundation
 /// strings like `1.3`, `v1.10` or `1.3.1` by their numbers.
 enum AppVersion {
     /// 지금 판 번호. 릴리스 준비 때 이 값만 올림 (`scripts/package_app.sh`가 읽음)
-    static let current = "1.3"
+    static let current = "1.4"
 
     /// candidate가 base보다 새 판인지. 숫자로 읽을 수 없으면 false
     static func isNewer(_ candidate: String, than base: String) -> Bool {
