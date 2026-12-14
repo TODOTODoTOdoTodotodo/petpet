@@ -19,10 +19,11 @@ final class StageDirector: PetStage {
         stages.forEach { $0.setOpacity(opacity) }
     }
 
-    /// notes: 구겨 던진 알림 더미. boss: 레이드 몬스터. discreet: 통화 중이라 일정 제목을 숨길지
+    /// notes: 구겨 던진 알림 더미. scenery: 마을 건물과 펫이 인 자원. boss: 레이드 몬스터. discreet: 통화 중이라 일정 제목을 숨길지
     func render(_ pets: [Pet], projectiles: [Projectile] = [], items: [DroppedItem] = [], notes: [CrumpledNotice] = [],
-                boss: RaidBoss? = nil, discreet: Bool = false) {
-        let scene = composer.compose(pets, projectiles: projectiles, items: items, notes: notes, boss: boss, discreet: discreet)
+                scenery: [ItemDrawing] = [], boss: RaidBoss? = nil, discreet: Bool = false) {
+        let scene = composer.compose(pets, projectiles: projectiles, items: items, notes: notes, scenery: scenery,
+                                     boss: boss, discreet: discreet)
         stages.forEach { $0.render(scene.pets, projectiles: scene.projectiles, items: scene.items, boss: scene.boss) }
     }
 

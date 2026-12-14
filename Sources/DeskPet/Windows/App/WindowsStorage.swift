@@ -47,16 +47,19 @@ final class WindowsLogger {
     }
 }
 
-/// This object is responsible for keeping the collection bytes in `treasury.json` next to the settings,
-/// moving an unreadable copy to `treasury.broken.json` instead of deleting it.
+/// This object is responsible for keeping saved bytes next to the settings (the collection in `treasury.json`,
+/// the village in `village.json`), moving an unreadable copy to the matching `.broken.json` instead of deleting it.
 final class FileTreasuryArchive: TreasuryArchive {
     private let folder: URL
+    private let name: String
 
-    init(folder: URL = WindowsPaths.data) {
+    /// name: 파일 이름 앞부분 (`treasury` → `treasury.json`, `treasury.broken.json`)
+    init(folder: URL = WindowsPaths.data, name: String = "treasury") {
         self.folder = folder
+        self.name = name
     }
 
-    private var file: URL { folder.appendingPathComponent("treasury.json") }
+    private var file: URL { folder.appendingPathComponent("\(name).json") }
 
     func loadData() -> Data? { try? Data(contentsOf: file) }
 
@@ -66,7 +69,7 @@ final class FileTreasuryArchive: TreasuryArchive {
     }
 
     func setAside(_ data: Data) {
-        try? data.write(to: folder.appendingPathComponent("treasury.broken.json"), options: .atomic)
+        try? data.write(to: folder.appendingPathComponent("\(name).broken.json"), options: .atomic)
         try? FileManager.default.removeItem(at: file)
     }
 }

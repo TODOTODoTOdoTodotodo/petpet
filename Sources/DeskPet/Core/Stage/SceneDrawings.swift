@@ -112,6 +112,8 @@ struct ItemDrawing {
     let sparkle: CGFloat
     /// 드문 물건이 메뉴바로 날아가며 반짝임 꼬리를 남기는지
     let trail: Bool
+    /// 펫 뒤에 그리는지 (마을 건물)
+    var behind = false
 
     init(_ item: DroppedItem, clock: TimeInterval) {
         id = item.id
@@ -122,6 +124,17 @@ struct ItemDrawing {
         let rare = item.kind.rarity == .rare && item.flightProgress == nil ? CGFloat(0.35 + 0.35 * sin(clock * 5)) : 0
         sparkle = max(flash, rare)
         trail = item.kind.rarity == .rare && item.isFlying
+    }
+
+    /// 마을 건물, 펫이 머리에 인 자원처럼 반짝이지 않는 그림. behind: 펫 뒤에 그림
+    init(id: String, kind: ItemKind, rect: CGRect, behind: Bool = false) {
+        self.behind = behind
+        self.id = id
+        self.kind = kind
+        self.rect = rect
+        alpha = 1
+        sparkle = 0
+        trail = false
     }
 
     /// 구겨 던진 알림 뭉치

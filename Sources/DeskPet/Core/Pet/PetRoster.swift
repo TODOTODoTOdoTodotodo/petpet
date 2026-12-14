@@ -39,6 +39,8 @@ final class PetRoster: NoticeBoard {
     let finding: FindingCoordinator
     /// 펫이 겪은 일을 친밀도(❤️)·레벨로
     let affection = AffectionCoordinator()
+    /// 끝낸 일, 함께한 시간, 레이드, 쉬는 시간으로 자라는 마을
+    let village = VillageGuide()
     /// 펫이 쥐고 있는 포인터를 이번 틱에 둘 자리 (없으면 포인터를 건드리지 않음)
     var heldCursor: CGPoint? { pranks.heldCursor }
     /// 펫이 올라선 창을 흔들면 튕겨 나감
@@ -94,6 +96,8 @@ final class PetRoster: NoticeBoard {
         self.planner = planner
         self.finding = FindingCoordinator(random: findingRandom)
         self.aim = ThrowAim(random: aimRandom)
+        agents.onWorkFinished = { [village] signal, pet in village.record(.workFinished(session: signal.sessionTopic), by: pet) }
+        rhythm.onStretch = { [village] in village.record(.stretchSuggested) }
     }
 
     var residents: [Pet] { pets.filter { $0.role == .resident } }
@@ -216,7 +220,9 @@ final class PetRoster: NoticeBoard {
         notices.step(dt: dt, pets: pets, world: world, quiet: isQuiet)
         if case .won(let screenID) = raid.step(dt: dt, pets: pets, world: world, planner: planner, quiet: isQuiet) {
             rewardRaid(on: screenID, in: world)
+            village.record(.raidWon, by: raid.finisherID.flatMap(pet(withID:)))
         }
+        village.step(dt: dt, pets: pets, world: world, idleSeconds: idleSeconds, quiet: isQuiet)
         dismissDeliveredMessengers()
         deliverPendingNotices(in: world)
     }
@@ -253,6 +259,7 @@ final class PetRoster: NoticeBoard {
     @discardableResult
     func fetch(itemAt point: CGPoint, in world: World) -> Bool {
         if raid.click(at: point) { return true }
+        if village.press(at: point) { return true }
         if let notice = notices.reopen(at: point) {
             announce(notice)
             return true
@@ -263,6 +270,7 @@ final class PetRoster: NoticeBoard {
     /// 그 점에 누를 수 있는 물건(떨어진 물건, 구긴 알림)이 있는지
     func hasItem(at point: CGPoint) -> Bool {
         finding.item(at: point) != nil || notices.crumple(at: point) != nil || raid.catchesClick(at: point)
+            || village.contains(point)
     }
 
     /// 화면 좌표의 점 위에 있는 가장 앞쪽 펫

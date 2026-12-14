@@ -76,6 +76,8 @@ final class WindowsApp {
     private var deferredCommand: MenuCommand?
     private let treasuryStore = TreasuryStore(archive: FileTreasuryArchive())
     private var collection: CollectionMenu!
+    private let villageStore = VillageStore(archive: FileTreasuryArchive(name: "village"))
+    private var village: VillageMenu!
     private var lineup: PetLineup<WinSprite>!
     private var appMenu: AppMenu!
     /// 새 판 알림 (실행 시·메뉴). 결과는 틱마다 poll()로 메인 스레드에서 보임
@@ -142,6 +144,16 @@ final class WindowsApp {
         roster.finding.onCollect = { [weak self] kind, petID in self?.collection.collect(kind, by: petID) }
         roster.affection.treasury = treasury
         roster.affection.onChange = { [weak self] levelUp in self?.collection.heartsChanged(levelUp: levelUp) }
+        villageStore.onEvent = log
+        roster.village.use(villageStore.load())
+        roster.village.onEvent = log
+        roster.village.onChange = { [weak self] in
+            guard let self else { return }
+            self.villageStore.save(self.roster.village.ledger)
+        }
+        village = VillageMenu(guide: roster.village, treasury: treasury, store: villageStore, settings: settings)
+        village.onEvent = log
+        village.apply()
 
         loop.refreshDisplays()
         lineup = PetLineup(library: library, roster: roster, settings: settings) { [unowned self] in self.loop.world }
@@ -156,7 +168,8 @@ final class WindowsApp {
         appMenu = AppMenu(settings: settings, roster: roster, host: self,
                           lineup: { [unowned self] in self.lineup.statusMenuNodes() },
                           collection: { [unowned self] in self.collection.menuNode() },
-                          handlers: [lineup, collection, updates])
+                          village: { [unowned self] in self.village.menuNode() },
+                          handlers: [lineup, collection, village, updates])
         appMenu.applySettingsToPets()
         // 펫을 우클릭한 자리에 그 펫의 메뉴 (고른 항목은 트레이 메뉴처럼 WM_COMMAND로)
         loop.gesture.onContextMenu = { [unowned self] pet, _ in

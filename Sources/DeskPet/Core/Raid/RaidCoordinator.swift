@@ -26,6 +26,8 @@ final class RaidCoordinator {
     private(set) var aura = RaidAura.none
     /// 이번 레이드에서 왕관 호령을 했는지
     private var hasRallied = false
+    /// 몬스터를 쓰러뜨린 펫 (마을 돌을 나를 펫)
+    private(set) var finisherID: String?
     /// 응원받은 펫 → 다음 한 번 더할 피해 (리본)
     private var boosts: [String: Double] = [:]
     /// 응원한 펫 → 마지막 응원 시각 (레이드 경과 시간)
@@ -119,6 +121,7 @@ final class RaidCoordinator {
     @discardableResult
     func strike(from pet: Pet, damage: Double) -> Bool {
         guard let boss = liveBoss, boss.hit(damage + takeBoost(for: pet.id)) else { return false }
+        if boss.phase == .defeated { finisherID = pet.id }
         pet.landedHit()
         pet.say(Self.hitText, for: 0.5)
         return true
@@ -136,7 +139,9 @@ final class RaidCoordinator {
     /// 던진 무기가 그 자리에 닿음: 몬스터 몸 위면 피해(던진 펫이 응원받았으면 더함). 맞혔으면 true
     func absorbs(_ point: CGPoint, damage: Double, from throwerID: String? = nil) -> Bool {
         guard let boss = liveBoss, boss.bodyRect.insetBy(dx: -4, dy: -4).contains(point) else { return false }
-        return boss.hit(damage + (throwerID.map(takeBoost) ?? 0))
+        guard boss.hit(damage + (throwerID.map(takeBoost) ?? 0)) else { return false }
+        if boss.phase == .defeated { finisherID = throwerID }
+        return true
     }
 
     /// 응원받은 피해를 한 번 쓰고 지움
@@ -169,6 +174,7 @@ final class RaidCoordinator {
             onEvent?("🤫 monster not summoned during a call")
             return
         }
+        finisherID = nil
         // 종류, 모니터, 들어오는 쪽 모두 무작위
         guard let look = Self.pick(bossLooks?() ?? [], planner: planner),
               let screen = Self.pick(world.screens, planner: planner) else { return }

@@ -159,7 +159,8 @@ final class RecordingStage: PetStage {
 
     func rebuild(for areas: [ScreenArea]) { rebuilds += 1 }
 
-    func render(_ pets: [Pet], projectiles: [Projectile], items: [DroppedItem], notes: [CrumpledNotice], boss: RaidBoss?, discreet: Bool) { renders += 1 }
+    func render(_ pets: [Pet], projectiles: [Projectile], items: [DroppedItem], notes: [CrumpledNotice], scenery: [ItemDrawing],
+                boss: RaidBoss?, discreet: Bool) { renders += 1 }
 
     func routeMouse(at cursor: CGPoint, toPets wantsMouse: Bool) { self.wantsMouse = wantsMouse }
 }

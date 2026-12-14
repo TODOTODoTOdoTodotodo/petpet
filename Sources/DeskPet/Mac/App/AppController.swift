@@ -13,6 +13,8 @@ final class AppController: NSObject, NSApplicationDelegate {
     private let settings = PetSettings(store: UserDefaultsSettingsStore())
     private let treasuryStore = TreasuryStore(archive: UserDefaultsTreasuryArchive())
     private var collection: CollectionMenu!
+    private let villageStore = VillageStore(archive: UserDefaultsTreasuryArchive(name: "village"))
+    private var village: VillageMenu!
     private var appMenu: AppMenu!
     private lazy var menuRenderer = MacMenuRenderer { [weak self] command in self?.appMenu.perform(command) }
     private let calendar = EventKitScheduleSource()
@@ -79,6 +81,17 @@ final class AppController: NSObject, NSApplicationDelegate {
         roster.affection.treasury = treasury
         roster.affection.onEvent = { PetLogger.shared.log($0) }
         roster.affection.onChange = { [weak self] levelUp in self?.collection.heartsChanged(levelUp: levelUp) }
+        villageStore.onEvent = { PetLogger.shared.log($0) }
+        roster.village.use(villageStore.load())
+        roster.village.onEvent = { PetLogger.shared.log($0) }
+        roster.village.onChange = { [weak self, unowned roster] in
+            self?.villageStore.save(roster.village.ledger)
+            self?.rebuildMenu()
+        }
+        village = VillageMenu(guide: roster.village, treasury: treasury, store: villageStore, settings: settings)
+        village.onChange = { [weak self] in self?.rebuildMenu() }
+        village.onEvent = { PetLogger.shared.log($0) }
+        village.apply()
         habitat = Habitat(roster: roster)
         habitat.quietDuringCalls = settings.quietDuringCalls
         habitat.opacity = settings.opacity
@@ -100,7 +113,8 @@ final class AppController: NSObject, NSApplicationDelegate {
         appMenu = AppMenu(settings: settings, roster: roster, host: self,
                           lineup: { [unowned self] in self.lineup.statusMenuNodes() },
                           collection: { [unowned self] in self.collection.menuNode() },
-                          handlers: [lineup, collection, updates])
+                          village: { [unowned self] in self.village.menuNode() },
+                          handlers: [lineup, collection, village, updates])
         appMenu.onChange = { [weak self] in self?.rebuildMenu() }
         appMenu.applySettingsToPets()
         // 펫을 우클릭한 자리에 그 펫의 메뉴를 띄움

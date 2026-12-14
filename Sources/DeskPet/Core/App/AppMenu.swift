@@ -31,19 +31,22 @@ final class AppMenu {
     private let roster: PetRoster
     private let lineup: () -> [MenuNode]
     private let collection: () -> MenuNode
+    private let village: (() -> MenuNode)?
     private let handlers: [MenuCommandHandler]
     private weak var host: AppMenuHost?
     /// 메뉴를 다시 그려야 할 때
     var onChange: (() -> Void)?
 
-    /// lineup·collection: 메뉴에 넣을 펫 구성·도감 항목. handlers: 그 명령을 처리하는 쪽
+    /// lineup·collection·village: 메뉴에 넣을 펫 구성, 도감, 마을 항목. handlers: 그 명령을 처리하는 쪽
     init(settings: PetSettings, roster: PetRoster, host: AppMenuHost,
-         lineup: @escaping () -> [MenuNode], collection: @escaping () -> MenuNode, handlers: [MenuCommandHandler]) {
+         lineup: @escaping () -> [MenuNode], collection: @escaping () -> MenuNode, village: (() -> MenuNode)? = nil,
+         handlers: [MenuCommandHandler]) {
         self.settings = settings
         self.roster = roster
         self.host = host
         self.lineup = lineup
         self.collection = collection
+        self.village = village
         self.handlers = handlers
     }
 
@@ -67,7 +70,9 @@ final class AppMenu {
         func text(_ key: MenuText) -> String { key.text(in: language) }
         var nodes: [MenuNode] = [.heading("🐾 DeskPet"), .separator]
         nodes += lineup()
-        nodes += [collection(), .heading(text(.rightClickHint)), .separator]
+        nodes.append(collection())
+        if let village { nodes.append(village()) }
+        nodes += [.heading(text(.rightClickHint)), .separator]
         nodes.append(.submenu(text(.chase), [
             .command(text(.chaseActiveWindow), .chase(ActiveWindowChase.key), checked: settings.chaseMode == ActiveWindowChase.key),
             .command(text(.chasePointer), .chase(PointerChase.key), checked: settings.chaseMode == PointerChase.key),

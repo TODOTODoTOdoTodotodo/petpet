@@ -314,6 +314,8 @@ final class ScreenStage {
             let node = found[drawing.id] ?? makeItem(id: drawing.id)
             node.texture = ProjectileArt.texture(for: drawing.kind)
             node.size = drawing.rect.size
+            // 마을 건물은 펫 뒤
+            node.zPosition = drawing.behind ? -1.5 : 4
             node.alpha = drawing.alpha
             node.position = CGPoint(x: snap(drawing.rect.midX - area.frame.minX), y: snap(drawing.rect.minY - area.frame.minY))
             let glint = glints[drawing.id] ?? makeGlint(id: drawing.id)

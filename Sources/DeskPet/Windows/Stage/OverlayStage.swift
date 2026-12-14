@@ -32,9 +32,10 @@ final class OverlayStage: PetStage {
         }
     }
 
-    func render(_ pets: [Pet], projectiles: [Projectile], items: [DroppedItem], notes: [CrumpledNotice], boss: RaidBoss?,
-                discreet: Bool) {
-        let scene = composer.compose(pets, projectiles: projectiles, items: items, notes: notes, boss: boss, discreet: discreet)
+    func render(_ pets: [Pet], projectiles: [Projectile], items: [DroppedItem], notes: [CrumpledNotice], scenery: [ItemDrawing],
+                boss: RaidBoss?, discreet: Bool) {
+        let scene = composer.compose(pets, projectiles: projectiles, items: items, notes: notes, scenery: scenery,
+                                     boss: boss, discreet: discreet)
         effects.step(scene)
         lastDrawings = scene.pets.count
         let sparks = effects.sparks
@@ -44,15 +45,18 @@ final class OverlayStage: PetStage {
         grabAreas += items.filter(\.isResting).map(\.hitRect)
         grabAreas += notes.filter { !$0.isFlying }.map(\.hitRect)
         if let boss, boss.takesClicks, boss.isAlive { grabAreas.append(boss.bodyRect) }
+        // 마을을 누르면 펫들이 안내함
+        grabAreas += scenery.filter(\.behind).map(\.rect)
         for (area, overlay) in screens {
             var layers = Layers(stage: self, origin: overlay.origin, bounds: overlay.canvas.bounds)
             layers.sparks(sparks.filter { !$0.front })
             // 레이드 몬스터는 펫 뒤, 체력바는 무기 앞
             if let boss = scene.boss { layers.boss(boss) }
+            scene.items.filter(\.behind).forEach { layers.item($0) }
             scene.pets.forEach { layers.body($0) }
             scene.pets.forEach { layers.hat($0) }
             scene.pets.forEach { layers.held($0) }
-            scene.items.forEach { layers.item($0) }
+            scene.items.filter { !$0.behind }.forEach { layers.item($0) }
             layers.sparks(sparks.filter(\.front))
             scene.projectiles.forEach { layers.projectile($0) }
             if let boss = scene.boss { layers.healthBar(boss.health) }

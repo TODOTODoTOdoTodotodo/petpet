@@ -113,6 +113,18 @@ final class PetSettings {
         set { store.set(flag: newValue, forKey: "quietDuringCalls") }
     }
 
+    /// 마을을 숨김 (자원은 쌓임)
+    var villageHidden: Bool {
+        get { store.flag(forKey: "villageHidden") ?? false }
+        set { store.set(flag: newValue, forKey: "villageHidden") }
+    }
+
+    /// 마을을 주 모니터 오른쪽 구석에 둠
+    var villageOnRight: Bool {
+        get { store.flag(forKey: "villageOnRight") ?? false }
+        set { store.set(flag: newValue, forKey: "villageOnRight") }
+    }
+
     /// 멈춘 포인터를 펫이 잠깐 들고 달아남 (기본 꺼짐)
     var cursorPranksEnabled: Bool {
         get { store.flag(forKey: "cursorPranksEnabled") ?? false }

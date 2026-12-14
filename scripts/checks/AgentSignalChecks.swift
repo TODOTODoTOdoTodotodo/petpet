@@ -106,7 +106,9 @@ enum AgentSignalChecks {
         run(roster, in: world, seconds: Sim.dt)
         check.expect(pet.behavior is AirborneBehavior, "창이 없는 앱이면 제자리에서 깡충", pet.behavior.name)
         run(roster, in: world, seconds: AgentSignalCoordinator.cheerTime + 0.2)
-        check.expect(pet.speech == nil, "잠시 뒤 말풍선 닫힘")
+        // 닫힌 뒤에는 그 펫이 마을 벽돌을 이고 갈 수 있음 (🧱+1)
+        check.expect(pet.speech?.text != AgentSignalCoordinator.doneText && pet.speech?.badge == nil, "잠시 뒤 ✅ 말풍선 닫힘",
+                     "\(String(describing: pet.speech?.text))")
 
         roster.agents.receive(signal(.limit), from: nil)
         run(roster, in: world, seconds: Sim.dt)

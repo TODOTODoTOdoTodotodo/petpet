@@ -23,6 +23,8 @@ final class AgentSignalCoordinator {
     var onEvent: ((String) -> Void)?
     /// 그 앱을 앞으로 불러옴 (껍데기가 운영체제에 요청)
     var onBringForward: ((Int32) -> Void)?
+    /// AI 작업 하나가 끝남 (✅를 띄운 펫, 없으면 nil). 마을 벽돌용
+    var onWorkFinished: ((AgentSignal, Pet?) -> Void)?
 
     static let doneText = "✅"
     static let waitingText = "✋"
@@ -87,13 +89,16 @@ final class AgentSignalCoordinator {
             end(topic, board: board, reason: signal.kind.rawValue)
             let text = signal.kind == .done ? Self.doneText : Self.limitText
             guard !quiet else {
+                if signal.kind == .done { onWorkFinished?(signal, nil) }
                 onEvent?("🤖 \(from) \(signal.kind.rawValue), quiet")
                 return
             }
             guard let pet = cheerer(among: pets, planner: planner) else {
+                if signal.kind == .done { onWorkFinished?(signal, nil) }
                 onEvent?("🤖 \(from) \(signal.kind.rawValue), no free pet")
                 return
             }
+            if signal.kind == .done { onWorkFinished?(signal, pet) }
             pet.say(text, for: Self.cheerTime, badge: host?.badge, app: host?.processID)
             let move = signal.kind == .done ? go(pet, to: host, text: text, in: world) : nil
             if move == nil, pet.support != nil && pet.behavior.isAtLeisure {

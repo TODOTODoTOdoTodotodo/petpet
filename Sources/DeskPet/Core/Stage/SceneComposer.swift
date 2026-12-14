@@ -39,16 +39,16 @@ final class SceneComposer<Frame> {
         })
     }
 
-    /// notes: 구겨 던진 알림 더미 (물건처럼 그림). discreet: 통화 중이라 일정 제목을 숨기고 말풍선을 키우지 않을지.
+    /// notes: 구겨 던진 알림 더미 (물건처럼 그림). scenery: 마을 건물과 펫이 인 자원 (물건보다 뒤에 그림). discreet: 통화 중이라 일정 제목을 숨기고 말풍선을 키우지 않을지.
     /// 한 번 부를 때마다 1/60초가 흐른 것으로 봄
     /// boss: 레이드 몬스터 (펫 뒤에 그림)
     func compose(_ pets: [Pet], projectiles: [Projectile] = [], items: [DroppedItem] = [], notes: [CrumpledNotice] = [],
-                 boss: RaidBoss? = nil, discreet: Bool = false) -> Scene<Frame> {
+                 scenery: [ItemDrawing] = [], boss: RaidBoss? = nil, discreet: Bool = false) -> Scene<Frame> {
         clock += 1.0 / 60
         return Scene(
             pets: pets.compactMap { drawing(of: $0, discreet: discreet) },
             projectiles: projectiles.map(ProjectileDrawing.init),
-            items: items.filter(\.isOnScreen).map { ItemDrawing($0, clock: clock) } + notes.map(ItemDrawing.init),
+            items: scenery + items.filter(\.isOnScreen).map { ItemDrawing($0, clock: clock) } + notes.map(ItemDrawing.init),
             boss: boss.flatMap(drawing(of:))
         )
     }

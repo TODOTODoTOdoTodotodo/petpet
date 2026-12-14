@@ -16,6 +16,9 @@ final class WorkRhythmCoordinator {
     static let stretchText = "기지개 🙆"
     static let dizzyText = "😵"
 
+    /// 기지개를 권함 (마을 꽃용)
+    var onStretch: (() -> Void)?
+
     var isEnabled = false {
         didSet { if !isEnabled { reset() } }
     }
@@ -37,6 +40,7 @@ final class WorkRhythmCoordinator {
         if activeStreak >= Self.breakAfter {
             activeStreak = 0
             speaker.say(Self.stretchText, for: 8)
+            onStretch?()
             onEvent?("🙆 [\(speaker.id)] stretch reminder")
         }
         let recent = switches.filter { clock - $0 <= Self.rapidWindow }

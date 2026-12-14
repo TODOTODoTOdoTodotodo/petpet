@@ -16,6 +16,14 @@ enum MenuToggle: Equatable {
 }
 
 /// 운영체제가 해야 하는 일 (로그 열기, 끄기, 캘린더 권한 화면)
+/// 메뉴 ▸ 마을에서 고르는 일
+enum VillageCommand: Equatable {
+    /// 남는 물건 하나를 마을에 맡김
+    case deposit(itemID: String)
+    case toggleHidden
+    case toggleRight
+}
+
 enum PlatformAction: Equatable {
     case openLog, quit, allowCalendarAccess
 }
@@ -45,6 +53,8 @@ enum MenuCommand: Equatable {
     case toggle(MenuToggle)
     /// 레이드 몬스터 내보내기
     case summonMonster
+    // 마을
+    case village(VillageCommand)
     /// 새 판이 나왔는지 지금 확인
     case checkForUpdates
     case platform(PlatformAction)
