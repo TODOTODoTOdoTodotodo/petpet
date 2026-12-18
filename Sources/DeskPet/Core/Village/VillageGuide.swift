@@ -8,11 +8,13 @@ import Foundation
 /// Stage 2 adds the pets' own talk (a few unprompted lines a day and "done today" once per resource, never during calls,
 /// raids or fast typing), hat roles that pick who says what, a dance when something is built, and beds: pets going
 /// to sleep walk to the hut, the tent or the campfire, and tired pets rest by the garden.
+/// Stage 3a sends one free pet to work at the library or the forge for every half hour of use once one is built.
 /// It never reads what the work was, only that it happened.
 final class VillageGuide: RestPlaces {
     /// 장부 (앱이 저장된 것으로 바꿈)
     private(set) var ledger = VillageLedger()
-    let sources: [VillageSource] = [TogetherSource(), FinishedWorkSource(), RaidSource(), SpareFindSource(), RestSource()]
+    let sources: [VillageSource] = [TogetherSource(), FinishedWorkSource(), StandInBrickSource(), RaidSource(), SpareFindSource(),
+                                    RestSource()]
     /// 숨기면 그리지 않고 나르기와 안내도 하지 않음 (자원은 쌓임)
     var isHidden = false
     /// 주 모니터 오른쪽 구석에 둠
@@ -62,6 +64,9 @@ final class VillageGuide: RestPlaces {
     static let tentBeds = 1
     /// 지친 펫이 꽃밭까지 걸어가는 거리
     static let restReach: CGFloat = 300
+    /// 일터에 일하러 가는 사용 시간 간격
+    static let workInterval: TimeInterval = 30 * 60
+    static let workName = "toWorkshop"
 
     private var clock: TimeInterval = 0
     private var inbox: [(event: VillageEvent, workerID: String?)] = []
@@ -72,6 +77,8 @@ final class VillageGuide: RestPlaces {
     private var lastChatter: TimeInterval?
     private var sinceChatterCheck: TimeInterval = 0
     private var lastFastTyping = -TimeInterval.infinity
+    /// 일하러 갈 때까지 모은 사용 시간
+    private var workDue: TimeInterval = 0
     /// 오늘 몫 끝을 말할 차례 (자원, 때)
     private var doneNotes: [(resource: VillageResource, at: TimeInterval)] = []
     /// 잠자리를 받은 펫
@@ -123,22 +130,22 @@ final class VillageGuide: RestPlaces {
         let calm = !quiet && !raiding && clock - lastFastTyping >= Self.typingHush && chatters && !isHidden
         locate(in: world)
         let now = now()
-        var gains: [(resource: VillageResource, amount: Int, workerID: String?)] = []
+        var gains: [(resource: VillageResource, amount: Int, workerID: String?, branch: VillageBranch?)] = []
         for source in sources {
             let amount = source.step(dt: dt, idleSeconds: idleSeconds, quiet: quiet, ledger: ledger, now: now)
-            if amount > 0 { gains.append((source.resource, amount, nil)) }
+            if amount > 0 { gains.append((source.resource, amount, nil, source.branch)) }
         }
         let events = inbox
         inbox.removeAll()
         for (event, workerID) in events {
             for source in sources {
                 let amount = source.hear(event, ledger: ledger, now: now)
-                if amount > 0 { gains.append((source.resource, amount, workerID)) }
+                if amount > 0 { gains.append((source.resource, amount, workerID, source.branch)) }
             }
         }
         var changed = !events.isEmpty
         for gain in gains {
-            let added = ledger.add(gain.resource, gain.amount, on: day)
+            let added = ledger.add(gain.resource, gain.amount, on: day, branch: gain.branch)
             guard added > 0 else { continue }
             changed = true
             onEvent?("🏘️ +\(added) \(gain.resource.rawValue)")
@@ -167,6 +174,8 @@ final class VillageGuide: RestPlaces {
         speak(pets: pets)
         sayDone(pets: pets, calm: calm)
         chatter(dt: dt, pets: pets, calm: calm)
+        let busy = quiet || raiding || clock - lastFastTyping < Self.typingHush
+        sendToWork(dt: dt, pets: pets, active: TogetherSource.isActive(idleSeconds: idleSeconds, quiet: quiet), busy: busy)
         carries = carries.filter { id, _ in pets.contains { $0.id == id && $0.behavior.name == Self.carryName } }
         beds = beds.filter { id, _ in pets.contains { $0.id == id && $0.behavior is BedtimeBehavior } }
     }
@@ -380,6 +389,34 @@ final class VillageGuide: RestPlaces {
         onEvent?("🏘️ [\(pet.id)] chatter \(text)")
     }
 
+    // MARK: - Workshop
+
+    /// 지은 일터 (서고나 대장간)
+    private var workshop: VillageBuilding? {
+        ledger.buildings.first { $0.branch != nil }
+    }
+
+    /// 사용 중 30분이 찰 때마다 한가한 펫 하나가 일터에서 10초 일함 (바쁜 때는 조용해질 때까지 기다림)
+    private func sendToWork(dt: TimeInterval, pets: [Pet], active: Bool, busy: Bool) {
+        guard let workshop, let branch = workshop.branch, let place = rect(of: workshop.id) else { return }
+        if active { workDue += dt }
+        guard workDue >= Self.workInterval, !busy else { return }
+        let free = pets.filter { isFree($0) && onFloor($0) && carries[$0.id] == nil }
+        guard let pet = speaker(for: .resource(.brick), among: free)
+                ?? free.min(by: { abs($0.position.x - place.midX) < abs($1.position.x - place.midX) }) else { return }
+        workDue = 0
+        let work = WorkshopBehavior(branch: branch, hasActionFrames: pet.appearance.supports(.act))
+        let distance = place.midX - pet.position.x
+        if abs(distance) <= 12 {
+            pet.switchTo(work)
+        } else {
+            let speed = PetPhysics.walkSpeed * pet.motionScale
+            pet.switchTo(WalkBehavior(name: Self.workName, direction: distance > 0 ? .east : .west,
+                                      duration: TimeInterval(abs(distance) / speed) + 2, targetX: place.midX, then: work))
+        }
+        onEvent?("🏘️ [\(pet.id)] goes to work \(branch.rawValue)")
+    }
+
     // MARK: - Beds
 
     /// 주 모니터 바닥의 펫이 잠들 때: 오두막 3, 천막 1, 나머지는 모닥불 양옆
@@ -444,8 +481,33 @@ final class VillageGuide: RestPlaces {
             return ItemDrawing(id: "village.carry.\(pet.id)", kind: resource.art,
                                rect: CGRect(x: pet.position.x - side / 2, y: pet.position.y + pet.bodyHeight + 1, width: side, height: side))
         }
-        return buildings + snores + loads
+        // 일터에서 일하는 펫: 대장간은 펫 앞 발치에 불티, 서고는 머리 위에 책
+        let work = pets.compactMap { pet -> ItemDrawing? in
+            guard let job = pet.behavior as? WorkshopBehavior else { return nil }
+            let forge = job.branch == .forge
+            let x = forge ? pet.position.x + pet.facing.sign * (pet.bodyHalfWidth + side / 2) : pet.position.x
+            let y = forge ? pet.position.y : pet.position.y + pet.bodyHeight + 1
+            return ItemDrawing(id: "village.work.\(pet.id)", kind: forge ? Self.sparks(at: clock) : Self.book,
+                               rect: CGRect(x: x - side / 2, y: y, width: side, height: side))
+        }
+        return buildings + snores + loads + work
     }
+
+    /// 대장간 불티 (두 장이 번갈아)
+    static func sparks(at time: TimeInterval) -> ItemKind {
+        let frame = Int(time / 0.2) % 2
+        let rows = frame == 0
+            ? ["........", ".y....o.", "...o....", "o...y...", "..y...y.", "...oo...", "..oyyo..", "........"]
+            : ["...o....", "......y.", ".y..o...", "....y..o", ".o......", "...yy...", "..oyyo..", "........"]
+        return ItemKind(id: "village.sparks.\(frame)", englishName: "Sparks", koreanName: "불티", rows: rows,
+                        palette: ["y": 0xFFE066, "o": 0xF08A24], rarity: .common, weight: 0)
+    }
+
+    /// 서고에서 읽는 책
+    static let book = ItemKind(
+        id: "village.book", englishName: "Book", koreanName: "책",
+        rows: ["........", ".kkkkkk.", "kwwkwwwk", "kwwkwwwk", "kwwkwwwk", "kwwkwwwk", ".kkkkkk.", "........"],
+        palette: ["k": 0x5A3A22, "w": 0xFFF6DE], rarity: .common, weight: 0)
 
     /// 지붕 위 Zzz (두 장이 번갈아)
     static func zzz(at time: TimeInterval) -> ItemKind {

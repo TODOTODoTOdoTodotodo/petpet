@@ -6,6 +6,8 @@ import Foundation
 /// hiding and calls keep the pets out of it while resources still count, and the menu hands over spare finds.
 /// Stage 2: unprompted lines and "done today" with their limits and quiet times, hat roles, the build dance,
 /// beds in the hut, tent and by the campfire, and resting by the garden.
+/// Stage 3a: bricks counted by kind of work, the library or forge that follows, pets going to work there,
+/// and the collection showing how many of each find were given to the village.
 enum VillageChecks {
     static func run(_ check: Checker) {
         ledger(check)
@@ -16,6 +18,7 @@ enum VillageChecks {
         talk(check)
         celebration(check)
         beds(check)
+        workshop(check)
     }
 
     private static let start = Date(timeIntervalSince1970: 1_800_000_000)
@@ -83,8 +86,10 @@ enum VillageChecks {
                      "모닥불은 네 장을 돌아가며 그림", "\(shown)")
         let hut = VillagePlan.buildings.first { $0.id == "hut" }
         check.expect(hut?.art(at: 5).id == "village.hut", "한 장짜리 건물은 id 그대로")
-        let villageWidth = VillagePlan.buildings.map(\.size.width).reduce(0, +) + VillageGuide.gap * CGFloat(VillagePlan.buildings.count - 1)
-        check.expect(villageWidth <= 280, "다 지어도 마을 폭 280pt 안", "\(villageWidth)")
+        // 단계마다 가장 넓은 후보로 셈
+        let widest = VillagePlan.stages.map { $0.map(\.size.width).max() ?? 0 }
+        let villageWidth = widest.reduce(0, +) + VillageGuide.gap * CGFloat(widest.count - 1)
+        check.expect(villageWidth <= 480, "다 지어도 마을 폭 480pt 안", "\(villageWidth)")
     }
 
     // MARK: - Sources
@@ -106,10 +111,11 @@ enum VillageChecks {
         let other = work.hear(.workFinished(session: "s2"), ledger: book, now: start.addingTimeInterval(60))
         let later = work.hear(.workFinished(session: "s1"), ledger: book, now: start.addingTimeInterval(601))
         check.expect(first == 1 && repeated == 0 && other == 1 && later == 1, "끝낸 일 한 건에 벽돌 1, 같은 세션은 10분에 한 건")
+        let stand = StandInBrickSource()
         var standIn = 0
-        for _ in 0..<60 { standIn += work.step(dt: 60, idleSeconds: 0, quiet: false, ledger: book, now: start.addingTimeInterval(day)) }
+        for _ in 0..<60 { standIn += stand.step(dt: 60, idleSeconds: 0, quiet: false, ledger: book, now: start.addingTimeInterval(day)) }
         check.expect(standIn == 0, "끝낸 일이 있었으면 대체 벽돌 없음")
-        for _ in 0..<60 { standIn += work.step(dt: 60, idleSeconds: 0, quiet: false, ledger: book, now: start.addingTimeInterval(9 * day)) }
+        for _ in 0..<60 { standIn += stand.step(dt: 60, idleSeconds: 0, quiet: false, ledger: book, now: start.addingTimeInterval(9 * day)) }
         check.expect(standIn == 1, "일주일 넘게 없으면 사용 1시간에 벽돌 1", "\(standIn)")
         check.expect(work.hint(in: .korean, ledger: book, now: start.addingTimeInterval(9 * day)) == "🧱 = 함께한 시간"
                      && work.hint(in: .korean, ledger: book, now: start) == "🧱 = 끝낸 일", "대체 벽돌 동안은 얻는 법도 바뀜")
@@ -527,6 +533,102 @@ enum VillageChecks {
             context.places = roster.village
             let rested = (0..<200).contains { _ in planner.next(after: pets[0], in: world, context: context).name == "toRestSpot" }
             check.expect(rested, "지쳐 쉬기를 고르면 꽃밭까지 걸어감")
+        }
+    }
+
+    // MARK: - Stage 3a
+
+    /// 일터 직전까지 (꽃밭까지 짓고 일터 기준의 벽돌만 모자람). 벽돌은 그 갈래로
+    private static func readyForWorkshop(_ book: VillageLedger, library: Int, forge: Int) {
+        for index in 0..<4 {
+            book.add(.wood, 16, on: "w\(index)")
+            book.add(.flower, 6, on: "w\(index)")
+            book.add(.decor, 5, on: "w\(index)")
+        }
+        var left = (library: library, forge: forge)
+        var index = 0
+        while left.library + left.forge > 0 {
+            let lib = min(left.library, 10), forge = min(left.forge, 20 - lib)
+            book.add(.brick, lib, on: "b\(index)", branch: .library)
+            book.add(.brick, forge, on: "b\(index)", branch: .forge)
+            left = (left.library - lib, left.forge - forge)
+            index += 1
+        }
+    }
+
+    private static func workshop(_ check: Checker) {
+        check.section("마을 3a단계: 일터 갈래와 일하러 가기")
+        let lean = VillageLedger(startedAt: start)
+        check.expect(lean.leaning == .forge, "끝낸 일도 갈래도 없으면 대장간 쪽")
+        lean.workFinished(at: start)
+        check.expect(lean.leaning == .library, "갈래 칸이 없어도 끝낸 일이 있었으면 서고 쪽")
+        lean.add(.brick, 3, on: "d1", branch: .forge)
+        lean.add(.brick, 2, on: "d1", branch: .library)
+        check.expect(lean.leaning == .forge && lean.bricks(from: .forge) == 3, "갈래 누적이 많은 쪽")
+        lean.add(.brick, 1, on: "d1", branch: .library)
+        check.expect(lean.leaning == .library, "같으면 서고")
+        lean.add(.brick, 30, on: "d1", branch: .forge)
+        check.expect(lean.bricks(from: .forge) == 17 && lean.total(.brick) == 20, "갈래도 하루 상한 안에서 실제로 더한 만큼만",
+                     "\(lean.bricks(from: .forge))")
+
+        let library = VillageLedger(startedAt: start)
+        readyForWorkshop(library, library: 40, forge: 19)
+        library.buildReady()
+        check.expect(library.built == ["campfire", "tent", "hut", "garden"] && library.nextBuilding?.id == "library",
+                     "꽃밭 다음은 기운 갈래의 일터 (서고)", "\(library.built) \(String(describing: library.nextBuilding?.id))")
+        check.expect(VillageText.progress(library.nextBuilding, ledger: library, in: .korean).contains("서고"), "메뉴도 기운 쪽 이름")
+        library.add(.brick, 1, on: "x1", branch: .forge)
+        check.expect(library.buildReady().map(\.id) == ["library"], "기준을 넘으면 서고를 지음")
+        library.add(.brick, 20, on: "x2", branch: .forge)
+        library.add(.brick, 20, on: "x3", branch: .forge)
+        library.buildReady()
+        check.expect(library.leaning == .forge && library.buildings.map(\.id).contains("library")
+                     && !library.built.contains("forge") && library.nextBuilding == nil, "지은 뒤에는 갈래가 바뀌어도 그대로")
+        let (again, broken) = VillageLedger.restore(from: library.encoded())
+        check.expect(!broken && again.bricks(from: .forge) == library.bricks(from: .forge) && again.built == library.built,
+                     "갈래 누적도 저장됨")
+        let (old, oldBroken) = VillageLedger.restore(from: Data(#"{"totals":{"brick":3},"built":["campfire"],"lastWorkAt":1}"#.utf8))
+        check.expect(!oldBroken && old.bricks(from: .library) == 0 && old.leaning == .library, "갈래 칸이 없는 옛 기록도 읽힘")
+
+        let forge = VillageLedger(startedAt: start)
+        readyForWorkshop(forge, library: 20, forge: 40)
+        check.expect(forge.buildReady().last?.id == "forge", "대체 벽돌 쪽이 많으면 대장간", "\(forge.built)")
+        check.expect(VillageGuide().sources.filter { $0.resource == .brick }.map { $0.branch } == [.library, .forge],
+                     "끝낸 일은 서고, 대체 벽돌은 대장간 갈래")
+
+        check.expect(VillageText.given(3, in: .korean) == " (맡김 3)" && VillageText.given(2, in: .english) == " (given 2)"
+                     && VillageText.given(0, in: .korean).isEmpty, "도감 물건 줄 끝의 맡긴 수")
+
+        // 일하러 가기
+        do {
+            let (roster, world, pets, _) = setup(xs: [700, 1100])
+            roster.village.use(forge)
+            pets[1].hat = hat("candy_pin")
+            func use(_ minutes: Double, quiet: Bool = false) {
+                for _ in 0..<Int(minutes) {
+                    roster.village.step(dt: 60, pets: roster.pets, world: world, idleSeconds: 0, quiet: quiet)
+                    if pets.contains(where: { $0.behavior.name == VillageGuide.workName || $0.behavior is WorkshopBehavior }) { return }
+                }
+            }
+            let bricks = forge.total(.brick)
+            use(29)
+            check.expect(pets.allSatisfy { $0.behavior is IdleBehavior }, "30분 전에는 일하러 가지 않음")
+            use(5, quiet: true)
+            check.expect(pets.allSatisfy { $0.behavior is IdleBehavior }, "통화 중에는 가지 않음 (사용 시간도 세지 않음)")
+            use(2)
+            let worker = pets.first { $0.behavior.name == VillageGuide.workName }
+            check.expect(worker === pets[1], "🧱 담당 모자 펫이 일하러 감", "\(pets.map(\.behavior.name))")
+            run(roster, world, seconds: 30) { pets[1].behavior is WorkshopBehavior }
+            let shop = roster.village.scenery(pets: roster.pets).first { $0.id == "village.forge" }
+            let job = pets[1].behavior as? WorkshopBehavior
+            let gap: CGFloat = shop.map { abs(pets[1].position.x - $0.rect.midX) } ?? 999
+            check.expect(job?.branch == VillageBranch.forge && gap < 16,
+                         "대장간 앞에 도착해 일함", "\(pets[1].position.x) \(String(describing: shop?.rect))")
+            check.expect(job?.animation == AnimationKind.idle, "공격 칸이 없는 스킨은 대기 칸으로 일함")
+            check.expect(roster.village.scenery(pets: roster.pets).contains { $0.id == "village.work.\(pets[1].id)" }, "펫 앞에 불티")
+            run(roster, world, seconds: WorkshopBehavior.workTime + 1)
+            check.expect(!(pets[1].behavior is WorkshopBehavior) && pets[1].support != nil, "10초 일하고 바닥에서 평소처럼 놂")
+            check.expect(forge.total(.brick) == bricks, "일하러 가도 자원은 늘지 않음")
         }
     }
 }

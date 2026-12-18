@@ -84,6 +84,8 @@ final class CollectionMenu: MenuCommandHandler {
             var title = known ? "\(kind.name(in: language))  ×\(treasury.count(of: kind))" : MenuText.unknownItem.text(in: language)
             // 계절 물건은 나오는 기간을 함께 (못 찾았어도 언제 찾을 수 있는지 알 수 있게)
             if let season = ItemCatalog.seasonLabel(of: kind, in: language) { title += " · \(season)" }
+            // 마을에 맡긴 수 (도감 수량은 그대로)
+            if known { title += VillageText.given(roster.village.ledger.deposited(kind.id), in: language) }
             let day = known ? treasury.firstFound[kind.id] : nil
             nodes.append(.info(title, icon: Self.icon(of: kind, silhouette: !known),
                                toolTip: day.map { language == .korean ? "처음 찾은 날 \($0)" : "First found \($0)" }))

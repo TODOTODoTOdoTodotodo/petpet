@@ -16,6 +16,8 @@ enum VillageEvent: Equatable {
 /// so a new way to earn is a new source rather than another branch.
 protocol VillageSource: AnyObject {
     var resource: VillageResource { get }
+    /// 벽돌 출처면 그 갈래 (일터를 고름)
+    var branch: VillageBranch? { get }
     /// 이번 틱에 생긴 양. active: 사용 중(입력 뒤 5분 안, 통화 중 아님)
     func step(dt: TimeInterval, idleSeconds: TimeInterval, quiet: Bool, ledger: VillageLedger, now: Date) -> Int
     /// 사건 하나로 생긴 양
@@ -25,6 +27,7 @@ protocol VillageSource: AnyObject {
 }
 
 extension VillageSource {
+    var branch: VillageBranch? { nil }
     func step(dt: TimeInterval, idleSeconds: TimeInterval, quiet: Bool, ledger: VillageLedger, now: Date) -> Int { 0 }
     func hear(_ event: VillageEvent, ledger: VillageLedger, now: Date) -> Int { 0 }
 
@@ -54,30 +57,19 @@ final class TogetherSource: VillageSource {
 }
 
 /// This object is responsible for bricks from finished work: one per finished AI task, counting a session at most
-/// once every 10 minutes (tools report the end of every reply), and, after a week without any finished work,
-/// one stand-in brick per hour of use so the village never stalls for people who do not use AI tools.
+/// once every 10 minutes (tools report the end of every reply). These bricks lean the workshop toward the library.
 final class FinishedWorkSource: VillageSource {
     static let sessionGap: TimeInterval = 600
-    static let standInInterval: TimeInterval = 3600
     let resource = VillageResource.brick
+    let branch: VillageBranch? = .library
     private var counted: [String: Date] = [:]
-    private var active: TimeInterval = 0
 
     func hear(_ event: VillageEvent, ledger: VillageLedger, now: Date) -> Int {
         guard case .workFinished(let session) = event else { return 0 }
         ledger.workFinished(at: now)
-        active = 0
         if let last = counted[session], now.timeIntervalSince(last) < Self.sessionGap { return 0 }
         counted = counted.filter { now.timeIntervalSince($0.value) < Self.sessionGap }
         counted[session] = now
-        return 1
-    }
-
-    func step(dt: TimeInterval, idleSeconds: TimeInterval, quiet: Bool, ledger: VillageLedger, now: Date) -> Int {
-        guard ledger.usesStandInBricks(at: now), Self.isActive(idleSeconds: idleSeconds, quiet: quiet) else { return 0 }
-        active += dt
-        guard active >= Self.standInInterval else { return 0 }
-        active -= Self.standInInterval
         return 1
     }
 
@@ -85,6 +77,32 @@ final class FinishedWorkSource: VillageSource {
         ledger.usesStandInBricks(at: now)
             ? VillageText.howTo(.brick, "함께한 시간", "time together", in: language)
             : VillageText.howTo(.brick, "끝낸 일", "finished work", in: language)
+    }
+}
+
+/// This object is responsible for stand-in bricks: after a week without any finished work, one per hour of use so the
+/// village never stalls for people who do not use AI tools. These bricks lean the workshop toward the forge.
+final class StandInBrickSource: VillageSource {
+    static let interval: TimeInterval = 3600
+    let resource = VillageResource.brick
+    let branch: VillageBranch? = .forge
+    private var active: TimeInterval = 0
+
+    func step(dt: TimeInterval, idleSeconds: TimeInterval, quiet: Bool, ledger: VillageLedger, now: Date) -> Int {
+        // 끝낸 일이 오면 모은 시간도 비움
+        guard ledger.usesStandInBricks(at: now) else {
+            active = 0
+            return 0
+        }
+        guard Self.isActive(idleSeconds: idleSeconds, quiet: quiet) else { return 0 }
+        active += dt
+        guard active >= Self.interval else { return 0 }
+        active -= Self.interval
+        return 1
+    }
+
+    func hint(in language: MenuLanguage, ledger: VillageLedger, now: Date) -> String {
+        VillageText.howTo(.brick, "함께한 시간", "time together", in: language)
     }
 }
 

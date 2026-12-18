@@ -1,8 +1,9 @@
 import Foundation
 
 /// This object is responsible for the village's record and the sums that come from it: cumulative resources that only
-/// grow, today's gains under each daily cap (starting over on a new local day), the buildings already built and
-/// building whatever the totals now allow, how far the next building is, which short resource pets should mention,
+/// grow, today's gains under each daily cap (starting over on a new local day), which kind of work the bricks came
+/// from (so the workshop leans toward the library or the forge), the buildings already built and building whatever
+/// the totals now allow, how far the next building is, which short resource pets should mention,
 /// spare finds left to hand over, whether stand-in bricks apply because no finished work arrived for a week, and what
 /// pets already said about it today (three lines a day, each once, and one "done today" per resource).
 final class VillageLedger {
@@ -23,6 +24,8 @@ final class VillageLedger {
         var talkDay = ""
         var chatters: [String] = []
         var doneSaid: [String] = []
+        /// 갈래별 벽돌 누적 (일터를 고름)
+        var brickKinds: [String: Int] = [:]
 
         init(startedAt: Double) {
             self.startedAt = startedAt
@@ -40,6 +43,7 @@ final class VillageLedger {
             talkDay = try box.decodeIfPresent(String.self, forKey: .talkDay) ?? ""
             chatters = try box.decodeIfPresent([String].self, forKey: .chatters) ?? []
             doneSaid = try box.decodeIfPresent([String].self, forKey: .doneSaid) ?? []
+            brickKinds = try box.decodeIfPresent([String: Int].self, forKey: .brickKinds) ?? [:]
         }
     }
 
@@ -80,9 +84,9 @@ final class VillageLedger {
         earned(resource, on: day) < resource.dailyCap
     }
 
-    /// 하루 상한 안에서 더함. 실제로 더한 양을 돌려줌
+    /// 하루 상한 안에서 더함. 실제로 더한 양을 돌려줌. branch: 그 벽돌이 온 갈래 (더한 양만큼 셈)
     @discardableResult
-    func add(_ resource: VillageResource, _ amount: Int, on day: String) -> Int {
+    func add(_ resource: VillageResource, _ amount: Int, on day: String, branch: VillageBranch? = nil) -> Int {
         guard amount > 0 else { return 0 }
         if record.day != day {
             record.day = day
@@ -92,14 +96,26 @@ final class VillageLedger {
         guard added > 0 else { return 0 }
         record.today[resource.rawValue, default: 0] += added
         record.totals[resource.rawValue, default: 0] += added
+        if let branch { record.brickKinds[branch.rawValue, default: 0] += added }
         return added
+    }
+
+    func bricks(from branch: VillageBranch) -> Int {
+        record.brickKinds[branch.rawValue] ?? 0
+    }
+
+    /// 벽돌이 기운 갈래: 많은 쪽, 같으면 서고. 둘 다 없으면(옛 기록) 끝낸 일이 있었으면 서고, 없으면 대장간
+    var leaning: VillageBranch {
+        let library = bricks(from: .library), forge = bricks(from: .forge)
+        if library == 0 && forge == 0 { return record.lastWorkAt == nil ? .forge : .library }
+        return forge > library ? .forge : .library
     }
 
     // MARK: - Buildings
 
     var built: [String] { record.built }
 
-    var nextBuilding: VillageBuilding? { VillagePlan.next(after: record.built) }
+    var nextBuilding: VillageBuilding? { VillagePlan.next(after: record.built, leaning: leaning) }
 
     /// 지은 건물 (순서대로)
     var buildings: [VillageBuilding] {

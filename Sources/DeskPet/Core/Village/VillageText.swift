@@ -83,6 +83,12 @@ enum VillageText {
         language == .korean ? "\(item.koreanName) (남는 \(spare))" : "\(item.englishName) (\(spare) spare)"
     }
 
+    /// 도감 물건 줄 끝: `(맡김 3)` (맡긴 것이 없으면 빈 문자열)
+    static func given(_ count: Int, in language: MenuLanguage) -> String {
+        guard count > 0 else { return "" }
+        return language == .korean ? " (맡김 \(count))" : " (given \(count))"
+    }
+
     static func builtList(_ buildings: [VillageBuilding], in language: MenuLanguage) -> String {
         let names = buildings.map { $0.name(in: language) }.joined(separator: ", ")
         return language == .korean ? "지은 것: \(names)" : "Built: \(names)"
