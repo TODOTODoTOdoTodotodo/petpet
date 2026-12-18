@@ -11,10 +11,14 @@ final class WalkBehavior: PetBehavior {
     private let speed: CGFloat
     private let duration: TimeInterval
     private let targetX: CGFloat?
+    /// 목표에 닿거나 시간이 다 되면 이어서 할 일 (없으면 잠깐 쉼)
+    private let arrival: PetBehavior?
     private var elapsed: TimeInterval = 0
 
-    init(name: String = "walking", direction: Facing, speed: CGFloat = PetPhysics.walkSpeed, duration: TimeInterval, targetX: CGFloat? = nil) {
+    init(name: String = "walking", direction: Facing, speed: CGFloat = PetPhysics.walkSpeed, duration: TimeInterval, targetX: CGFloat? = nil,
+         then arrival: PetBehavior? = nil) {
         self.name = name
+        self.arrival = arrival
         self.direction = direction
         self.speed = speed
         self.duration = duration
@@ -63,9 +67,9 @@ final class WalkBehavior: PetBehavior {
         }
 
         if let target = targetX, abs(target - nextX) <= 12 {
-            return context.planner.rest()
+            return arrival ?? context.planner.rest()
         }
-        return elapsed >= duration ? context.planner.rest() : nil
+        return elapsed >= duration ? arrival ?? context.planner.rest() : nil
     }
 
     var isAtLeisure: Bool { name == "walking" || name == "followingFriend" }

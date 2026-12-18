@@ -4,6 +4,8 @@ import Foundation
 /// buildings follow cumulative needs, pets mention the right short resource, each source earns as designed,
 /// a pet carries each gain to the corner of the main display, pressing the village makes pets explain it,
 /// hiding and calls keep the pets out of it while resources still count, and the menu hands over spare finds.
+/// Stage 2: unprompted lines and "done today" with their limits and quiet times, hat roles, the build dance,
+/// beds in the hut, tent and by the campfire, and resting by the garden.
 enum VillageChecks {
     static func run(_ check: Checker) {
         ledger(check)
@@ -11,6 +13,9 @@ enum VillageChecks {
         guide(check)
         menu(check)
         texts(check)
+        talk(check)
+        celebration(check)
+        beds(check)
     }
 
     private static let start = Date(timeIntervalSince1970: 1_800_000_000)
@@ -266,6 +271,9 @@ enum VillageChecks {
                      && treasury.count(of: acorn) == 3, "맡긴 물건 하나가 장식 1, 도감 수량은 그대로")
         _ = menu.perform(.village(.toggleHidden))
         check.expect(settings.villageHidden && roster.village.isHidden, "마을 숨기기 저장과 적용")
+        check.expect(settings.villageChatter && roster.village.chatters && menu.menuNode().find("마을 수다") != nil, "마을 수다는 기본 켬")
+        _ = menu.perform(.village(.toggleChatter))
+        check.expect(!settings.villageChatter && !roster.village.chatters, "마을 수다 끄기 저장과 적용")
         check.expect(!menu.perform(.summonMonster), "다른 명령은 넘김")
     }
 
@@ -282,12 +290,244 @@ enum VillageChecks {
             lines.append(VillageText.progress(book.nextBuilding, ledger: book, in: language))
             lines += VillageResource.allCases.map { VillageText.resourceLine($0, ledger: book, day: "d1", in: language) }
             lines += VillagePlan.buildings.map { VillageText.built($0, in: language) }
-            lines += [VillageText.depositMenu(in: language), VillageText.hide(in: language), VillageText.rightCorner(in: language)]
+            lines += [VillageText.depositMenu(in: language), VillageText.hide(in: language), VillageText.rightCorner(in: language),
+                      VillageText.chatter(in: language)]
+            lines += VillageResource.allCases.map { VillageText.doneToday($0, in: language) }
+            lines.append(VillageText.almost(book.nextBuilding!, .wood, 4, in: language))
             let guide = VillageGuide()
             lines += guide.sources.map { $0.hint(in: language, ledger: book, now: start) }
         }
         check.expect(!lines.contains { $0.contains("·") } && lines.allSatisfy { !$0.isEmpty }, "가운뎃점 없음")
         check.expect(VillageText.next(book.nextBuilding, in: .english) == "Next: Tent", "영어 문구")
+        check.expect(VillageText.almost(book.nextBuilding!, .wood, 4, in: .korean) == "천막까지 🪵4"
+                     && VillageText.doneToday(.brick, in: .english) == "Bricks done today", "혼잣말과 오늘 몫 끝 문구")
+    }
+
+    // MARK: - Stage 2
+
+    /// 늘 확률을 통과하는 난수
+    private final class Always: RandomSource {
+        func next() -> Double { 0 }
+    }
+
+    private static func hat(_ id: String) -> HatKind {
+        HatCatalog.all.first { $0.id == id }!
+    }
+
+    /// 마을만 한 번에 dt만큼 (펫은 움직이지 않음). 자리를 비운 것으로 쳐 함께한 시간 목재가 끼지 않게 함
+    private static func tick(_ roster: PetRoster, _ world: World, _ dt: TimeInterval, quiet: Bool = false,
+                             raiding: Bool = false, typing: Double = 0) {
+        roster.village.step(dt: dt, pets: roster.pets, world: world, idleSeconds: 400, quiet: quiet, raiding: raiding, typingRate: typing)
+    }
+
+    private static func talk(_ check: Checker) {
+        check.section("마을 2단계: 혼잣말과 오늘 몫 끝")
+        let book = VillageLedger(startedAt: start)
+        let limits = book.mayChatter("a", on: "d1") && { book.chattered("a", on: "d1"); return !book.mayChatter("a", on: "d1") }()
+        book.chattered("b", on: "d1")
+        book.chattered("c", on: "d1")
+        check.expect(limits && !book.mayChatter("d", on: "d1") && book.mayChatter("a", on: "d2"), "혼잣말 하루 3번, 같은 말은 하루 한 번, 날이 바뀌면 다시")
+        book.add(.stone, 9, on: "d1")
+        let owes = book.owesDoneNote(.stone, on: "d1") && !book.owesDoneNote(.wood, on: "d1")
+        book.noteDone(.stone, on: "d1")
+        check.expect(owes && !book.owesDoneNote(.stone, on: "d1"), "오늘 몫 끝은 상한에 닿은 자원만, 한 번")
+        let (old, broken) = VillageLedger.restore(from: Data(#"{"totals":{"wood":3},"built":["campfire"]}"#.utf8))
+        check.expect(!broken && old.total(.wood) == 3 && old.mayChatter("a", on: "d1"), "새 칸이 없는 옛 기록도 읽힘")
+        check.expect(Loadout(hat: hat("crown")).villageRole == .announcer && Loadout(hat: hat("candy_pin")).villageRole == .resource(.brick)
+                     && Loadout(hat: hat("star_hat")).villageRole == nil && Loadout.empty.villageRole == nil, "모자마다 맡는 말")
+
+        do {
+            let (roster, world, pets, _) = setup(xs: [300, 900])
+            roster.village.random = Always()
+            pets[1].hat = hat("flower_crown")
+            tick(roster, world, 60 * 14)
+            check.expect(pets.allSatisfy { $0.speech == nil }, "켜고 15분 전에는 혼잣말 없음")
+            tick(roster, world, 60)
+            check.expect(pets[1].speech?.text == "천막까지 🪵4" && pets[0].speech == nil, "목재 담당(꽃 화관)이 남은 양을 말함",
+                         "\(pets[0].speech?.text ?? "-") / \(pets[1].speech?.text ?? "-")")
+            pets.forEach { $0.clearSpeech() }
+            tick(roster, world, 60 * 29)
+            check.expect(pets.allSatisfy { $0.speech == nil }, "30분 안에는 다시 말하지 않음", pets.map { $0.speech?.text ?? "-" }.joined(separator: "/"))
+            tick(roster, world, 60)
+            check.expect(pets.allSatisfy { $0.speech == nil }, "같은 말은 하루 한 번")
+            var said = 1
+            for _ in 0..<3 {
+                roster.village.ledger.add(.wood, 1, on: Treasury.day(of: start))
+                pets.forEach { $0.clearSpeech() }
+                tick(roster, world, 60 * 31)
+                if pets.contains(where: { $0.speech != nil }) { said += 1 }
+            }
+            check.expect(said == 3, "혼잣말 하루 3번까지", "\(said)")
+        }
+        do {
+            let (roster, world, pets, _) = setup(xs: [300])
+            roster.village.random = Always()
+            tick(roster, world, 60 * 14)
+            tick(roster, world, 60, quiet: true)
+            tick(roster, world, 60, raiding: true)
+            tick(roster, world, 60, typing: 5)
+            let hushed = pets[0].speech == nil
+            roster.village.chatters = false
+            tick(roster, world, 60)
+            let off = pets[0].speech == nil
+            roster.village.chatters = true
+            tick(roster, world, 60)
+            check.expect(hushed && off && pets[0].speech != nil, "통화 중, 레이드 중, 빠른 타이핑 10초 안, 수다 끔이면 혼잣말 없음")
+        }
+        do {
+            let (roster, world, pets, _) = setup(xs: [300, 700])
+            pets[0].hat = hat("candy_pin")
+            pets[0].switchTo(WalkBehavior(direction: .east, duration: 999))
+            for session in 0..<20 { roster.village.record(.workFinished(session: "s\(session)"), by: pets[1]) }
+            tick(roster, world, Sim.dt)
+            let early = pets[0].speech?.text
+            tick(roster, world, VillageGuide.lineTime)
+            check.expect(roster.village.ledger.total(.brick) == 20 && early == nil && pets[0].speech?.text == "오늘 벽돌 끝",
+                         "하루 몫을 채우면 3초 뒤 벽돌 담당(사탕 핀)이 오늘 벽돌 끝", pets[0].speech?.text ?? "-")
+            pets[0].clearSpeech()
+            roster.village.record(.workFinished(session: "more"), by: pets[1])
+            tick(roster, world, VillageGuide.lineTime + 1)
+            check.expect(pets[0].speech == nil, "오늘 몫 끝은 자원마다 하루 한 번")
+        }
+        do {
+            let (roster, world, pets, _) = setup(xs: [300])
+            roster.village.chatters = false
+            roster.village.record(.raidWon, by: pets[0])
+            roster.village.record(.raidWon, by: pets[0])
+            roster.village.record(.raidWon, by: pets[0])
+            tick(roster, world, Sim.dt)
+            tick(roster, world, VillageGuide.lineTime + 1)
+            check.expect(pets[0].speech?.text != "오늘 돌 끝", "마을 수다를 끄면 오늘 몫 끝 없음")
+        }
+        do {
+            let (roster, world, pets, _) = setup(xs: [200, 400, 600])
+            pets[2].hat = hat("crown")
+            pets[1].hat = hat("flower_crown")
+            run(roster, world, seconds: Sim.dt)
+            let area = roster.village.area ?? .zero
+            _ = roster.fetch(itemAt: CGPoint(x: area.midX, y: area.minY + 4), in: world)
+            run(roster, world, seconds: Sim.dt * 2)
+            let first = pets[2].speech?.text
+            run(roster, world, seconds: VillageGuide.lineTime * 2)
+            check.expect(first == "다음: 천막" && pets[1].speech?.text == "🪵 = 함께한 시간",
+                         "마을을 누르면 첫 줄은 대장(왕관), 얻는 법은 그 자원 담당", "\(first ?? "-") / \(pets[1].speech?.text ?? "-")")
+        }
+    }
+
+    private static func celebration(_ check: Checker) {
+        check.section("마을 2단계: 완성 축하 춤")
+        do {
+            let (roster, world, pets, _) = setup(xs: [150, 300, 1400])
+            pets[1].hat = hat("crown")
+            roster.village.ledger.add(.wood, 4, on: Treasury.day(of: start))
+            roster.village.record(.stretchSuggested)
+            run(roster, world, seconds: Sim.dt)
+            let lead = pets[1].speech?.text
+            let quietOther = pets[0].speech == nil
+            run(roster, world, seconds: VillageGuide.cheerDelay)
+            check.expect(lead == "천막 완성 🎉" && quietOther && pets[0].speech?.text == "♪" && pets[2].speech == nil,
+                         "대장이 완성을 알리고 곁의 펫은 1초 뒤 ♪, 먼 펫은 그대로", "\(lead ?? "-") / \(pets[0].speech?.text ?? "-")")
+            var danced: [String: CGFloat] = [:]
+            for _ in 0..<Int(10 / Sim.dt) {
+                roster.step(dt: Sim.dt, in: world, cursor: nil)
+                for pet in pets where pet.behavior.name == "dancing" && danced[pet.id] == nil { danced[pet.id] = pet.position.x }
+            }
+            let area = roster.village.area ?? .zero
+            check.expect(Set(danced.keys) == [pets[0].id, pets[1].id] && danced.values.allSatisfy { abs($0 - area.midX) < 60 },
+                         "곁의 한가한 펫은 마을까지 와서 춤춤", "\(danced) mid \(area.midX)")
+        }
+        do {
+            let (roster, world, pets, _) = setup(xs: [150])
+            roster.village.ledger.add(.wood, 4, on: Treasury.day(of: start))
+            roster.village.record(.stretchSuggested)
+            tick(roster, world, Sim.dt, raiding: true)
+            check.expect(pets[0].speech?.text == "천막 완성 🎉" && pets[0].behavior is IdleBehavior, "레이드 중에는 말만, 춤 없음")
+        }
+    }
+
+    private static func beds(_ check: Checker) {
+        check.section("마을 2단계: 잠자리와 꽃밭")
+        let today = Treasury.day(of: start)
+        do {
+            let (roster, world, pets, _) = setup(xs: [500, 600, 700, 800, 900, 1000, 1100])
+            let book = roster.village.ledger
+            book.add(.wood, 16, on: today)
+            book.add(.brick, 8, on: today)
+            roster.village.record(.stretchSuggested)
+            run(roster, world, seconds: Sim.dt)
+            check.expect(book.built == ["campfire", "tent", "hut"], "천막과 오두막을 지음", "\(book.built)")
+            pets.forEach { $0.clearSpeech() }
+            pets.forEach { $0.switchTo(IdleBehavior(duration: 0.05)) }
+            var asleep = false
+            for _ in 0..<Int(120 / Sim.dt) {
+                roster.step(dt: Sim.dt, in: world, cursor: nil, idleSeconds: 400)
+                asleep = pets.allSatisfy { ($0.behavior as? BedtimeBehavior)?.isAsleep == true }
+                if asleep { break }
+            }
+            let places = pets.compactMap { ($0.behavior as? BedtimeBehavior)?.bed.place }
+            check.expect(asleep && places.filter { $0 == "hut" }.count == 3 && places.filter { $0 == "tent" }.count == 1
+                         && places.filter { $0 == "campfire" }.count == 3, "잠들 때 오두막 3, 천막 1, 나머지 모닥불 곁",
+                         "\(places) \(pets.map { "\(Int($0.position.x)) \($0.behavior.name)" })")
+            let inside = pets.filter { ($0.behavior as? BedtimeBehavior)?.bed.isInside == true }
+            let outside = pets.filter { ($0.behavior as? BedtimeBehavior)?.bed.isInside == false }
+            check.expect(inside.allSatisfy { $0.opacity == 0 && !$0.isTangible } && outside.allSatisfy { $0.opacity == 1 },
+                         "안에서 자는 펫은 보이지 않고 모닥불 곁 펫은 보임")
+            let drawn = roster.village.scenery(pets: roster.pets).map(\.id)
+            check.expect(drawn.contains("village.zzz.hut") && drawn.contains("village.zzz.tent") && !drawn.contains("village.zzz.campfire"),
+                         "오두막과 천막 지붕 위 Zzz", "\(drawn)")
+            let fireXs = outside.map(\.position.x).sorted()
+            check.expect(Set(fireXs.map { Int($0) }).count == 3 && outside.allSatisfy { $0.support != nil }, "모닥불 곁 펫은 겹치지 않음", "\(fireXs)")
+            roster.step(dt: Sim.dt, in: world, cursor: nil, idleSeconds: 0)
+            check.expect(pets.allSatisfy { !($0.behavior is BedtimeBehavior) && $0.opacity == 1 }, "입력이 오면 모두 깨어 보임")
+            run(roster, world, seconds: 3)
+            check.expect(pets.allSatisfy { $0.position.y >= 80 && $0.opacity == 1 && !$0.isLost(in: world) },
+                         "깬 펫은 보이고 바닥 아래로 빠지지 않음 (탑, 장난은 평소대로)",
+                         "\(pets.map { "\(Int($0.position.x)),\(Int($0.position.y)) \($0.behavior.name)" })")
+        }
+        do {
+            let (roster, world, pets, _) = setup(xs: [1300])
+            run(roster, world, seconds: Sim.dt)
+            pets[0].switchTo(IdleBehavior(duration: 0.05))
+            for _ in 0..<Int(2 / Sim.dt) { roster.step(dt: Sim.dt, in: world, cursor: nil, idleSeconds: 400) }
+            let walking = pets[0].behavior is BedtimeBehavior && !((pets[0].behavior as? BedtimeBehavior)?.isAsleep ?? true)
+            roster.step(dt: Sim.dt, in: world, cursor: nil, idleSeconds: 0)
+            check.expect(walking && !(pets[0].behavior is BedtimeBehavior) && pets[0].speech != nil, "모닥불로 걷다가 입력이 오면 그 자리에서 깸")
+        }
+        do {
+            let second = ScreenArea(id: 2, name: "Side", frame: CGRect(x: 1600, y: 0, width: 1200, height: 900),
+                                    visibleFrame: CGRect(x: 1600, y: 0, width: 1200, height: 900), backingScale: 2)
+            let world = Sim.world(screens: [Sim.main, second])
+            let roster = PetRoster(planner: BehaviorPlanner(random: SeededRandomSource(seed: 31)))
+            roster.village.use(VillageLedger(startedAt: start))
+            let pet = roster.add(appearance: FakeAppearance(), scale: 1.5, in: world)
+            pet.position = CGPoint(x: 2000, y: 10)
+            pet.settle(in: world)
+            roster.village.step(dt: Sim.dt, pets: roster.pets, world: world, idleSeconds: 0, quiet: false)
+            check.expect(roster.village.bed(for: pet) == nil, "다른 모니터 펫은 그 자리에서 잠")
+            let (hiddenRoster, hiddenWorld, hiddenPets, _) = setup(xs: [500])
+            hiddenRoster.village.isHidden = true
+            tick(hiddenRoster, hiddenWorld, Sim.dt)
+            check.expect(hiddenRoster.village.bed(for: hiddenPets[0]) == nil, "마을을 숨기면 그 자리에서 잠")
+        }
+        do {
+            let (roster, world, pets, _) = setup(xs: [400, 1400])
+            let book = roster.village.ledger
+            book.add(.wood, 16, on: today)
+            book.add(.brick, 8, on: today)
+            book.add(.flower, 6, on: today)
+            book.add(.decor, 5, on: today)
+            book.add(.wood, 8, on: "d2")
+            book.add(.flower, 4, on: "d2")
+            tick(roster, world, Sim.dt)
+            check.expect(book.built.contains("garden"), "꽃밭을 지음", "\(book.built)")
+            let spot = roster.village.restSpot(for: pets[0])
+            check.expect(spot != nil && roster.village.restSpot(for: pets[1]) == nil, "꽃밭 300pt 안의 펫만 꽃밭에서 쉼")
+            let planner = BehaviorPlanner(random: SeededRandomSource(seed: 5))
+            var context = PetContext(cursor: nil, planner: planner, idleSeconds: 0)
+            context.places = roster.village
+            let rested = (0..<200).contains { _ in planner.next(after: pets[0], in: world, context: context).name == "toRestSpot" }
+            check.expect(rested, "지쳐 쉬기를 고르면 꽃밭까지 걸어감")
+        }
     }
 }
 

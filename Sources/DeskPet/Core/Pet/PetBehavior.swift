@@ -43,6 +43,8 @@ struct PetContext {
     var vigor: Vigor = .fresh
     /// 던질 때 겨냥 (없으면 늘 명중)
     var aim: ThrowAim?
+    /// 잠들거나 지쳐 쉴 때 갈 곳 (마을)
+    var places: RestPlaces?
 }
 
 /// 행동이 요청하는 그리기 효과

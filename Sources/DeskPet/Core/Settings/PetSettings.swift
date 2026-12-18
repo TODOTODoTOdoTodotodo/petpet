@@ -125,6 +125,12 @@ final class PetSettings {
         set { store.set(flag: newValue, forKey: "villageOnRight") }
     }
 
+    /// 펫의 마을 혼잣말과 오늘 몫 끝 (기본 켬)
+    var villageChatter: Bool {
+        get { store.flag(forKey: "villageChatter") ?? true }
+        set { store.set(flag: newValue, forKey: "villageChatter") }
+    }
+
     /// 멈춘 포인터를 펫이 잠깐 들고 달아남 (기본 꺼짐)
     var cursorPranksEnabled: Bool {
         get { store.flag(forKey: "cursorPranksEnabled") ?? false }

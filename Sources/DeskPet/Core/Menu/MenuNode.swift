@@ -15,15 +15,17 @@ enum MenuToggle: Equatable {
     case schedules, scheduleTitles, updateCheck
 }
 
-/// 운영체제가 해야 하는 일 (로그 열기, 끄기, 캘린더 권한 화면)
 /// 메뉴 ▸ 마을에서 고르는 일
 enum VillageCommand: Equatable {
     /// 남는 물건 하나를 마을에 맡김
     case deposit(itemID: String)
     case toggleHidden
     case toggleRight
+    /// 혼잣말과 오늘 몫 끝
+    case toggleChatter
 }
 
+/// 운영체제가 해야 하는 일 (로그 열기, 끄기, 캘린더 권한 화면)
 enum PlatformAction: Equatable {
     case openLog, quit, allowCalendarAccess
 }

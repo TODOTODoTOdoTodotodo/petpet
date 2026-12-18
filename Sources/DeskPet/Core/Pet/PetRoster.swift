@@ -177,6 +177,7 @@ final class PetRoster: NoticeBoard {
         context.allowsDuels = !isQuiet && vigor.isEnergetic
         context.typingRate = typing.rate
         context.aim = aim
+        context.places = village
         chaseTarget = chase.target(in: world, cursor: cursor, dt: dt)
         if !isQuiet { context.pointer = chaseTarget.point }
         context.allowsSkills = skills.isEnabled && !isQuiet && vigor.isEnergetic
@@ -222,7 +223,8 @@ final class PetRoster: NoticeBoard {
             rewardRaid(on: screenID, in: world)
             village.record(.raidWon, by: raid.finisherID.flatMap(pet(withID:)))
         }
-        village.step(dt: dt, pets: pets, world: world, idleSeconds: idleSeconds, quiet: isQuiet)
+        village.step(dt: dt, pets: pets, world: world, idleSeconds: idleSeconds, quiet: isQuiet,
+                     raiding: raid.isActive, typingRate: typing.rate)
         dismissDeliveredMessengers()
         deliverPendingNotices(in: world)
     }

@@ -38,6 +38,7 @@ extension ProjectileKind {
 /// This object is responsible for the leaf cap's Nimble option: more jumps, more leaping strikes in a raid.
 struct NimblePerk: GearPerk {
     let id = "nimble"
+    var villageRole: VillageRole? { .resource(.decor) }
     func title(in language: MenuLanguage) -> String { language == .korean ? "날쌘" : "Nimble" }
     func summary(in language: MenuLanguage) -> String { language == .korean ? "점프 늘어남" : "more jumps" }
     func everyday(_ choice: EverydayChoice) -> Double { choice == .jump ? 1.5 : 1 }
@@ -47,6 +48,7 @@ struct NimblePerk: GearPerk {
 /// This object is responsible for the acorn cap's Sturdy option: quicker to duel, fond of charging, barely knocked back.
 struct SturdyPerk: GearPerk {
     let id = "sturdy"
+    var villageRole: VillageRole? { .resource(.stone) }
     func title(in language: MenuLanguage) -> String { language == .korean ? "단단한" : "Sturdy" }
     func summary(in language: MenuLanguage) -> String { language == .korean ? "박치기 늘어남" : "more charges" }
     func everyday(_ choice: EverydayChoice) -> Double { choice == .duel ? 2 : 1 }
@@ -67,6 +69,7 @@ struct LightPerk: GearPerk {
 /// This object is responsible for the bow's Kind option: follows friends more, cheers a nearby fighter while resting.
 struct KindPerk: GearPerk {
     let id = "kind"
+    var villageRole: VillageRole? { .resource(.flower) }
     func title(in language: MenuLanguage) -> String { language == .korean ? "다정한" : "Kind" }
     func summary(in language: MenuLanguage) -> String { language == .korean ? "친구 응원" : "cheers friends" }
     func everyday(_ choice: EverydayChoice) -> Double { choice == .followFriend ? 1.75 : 1 }
@@ -76,6 +79,7 @@ struct KindPerk: GearPerk {
 /// This object is responsible for the flower crown's Mellow option: rests more, and its calm slows the monster.
 struct MellowPerk: GearPerk {
     let id = "mellow"
+    var villageRole: VillageRole? { .resource(.wood) }
     func title(in language: MenuLanguage) -> String { language == .korean ? "느긋한" : "Mellow" }
     func summary(in language: MenuLanguage) -> String { language == .korean ? "몬스터 느려짐" : "slows monsters" }
     func everyday(_ choice: EverydayChoice) -> Double { choice == .rest ? 1.5 : 1 }
@@ -85,6 +89,7 @@ struct MellowPerk: GearPerk {
 /// This object is responsible for the candy pin's Peppy option: sprints more, closes in faster, rests less.
 struct PeppyPerk: GearPerk {
     let id = "peppy"
+    var villageRole: VillageRole? { .resource(.brick) }
     func title(in language: MenuLanguage) -> String { language == .korean ? "들뜬" : "Peppy" }
     func summary(in language: MenuLanguage) -> String { language == .korean ? "빨라짐" : "faster" }
     func everyday(_ choice: EverydayChoice) -> Double { choice == .sprint ? 2 : 1 }
@@ -106,6 +111,7 @@ struct MysticPerk: GearPerk {
 /// This object is responsible for the crown's Leader option: leads trains, rallies the party and shortens everyone's rests.
 struct LeaderPerk: GearPerk {
     let id = "leader"
+    var villageRole: VillageRole? { .announcer }
     func title(in language: MenuLanguage) -> String { language == .korean ? "대장" : "Leader" }
     func summary(in language: MenuLanguage) -> String { language == .korean ? "모두 힘냄" : "rallies all" }
     var leadsTrain: Bool { true }

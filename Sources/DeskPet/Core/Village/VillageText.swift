@@ -25,6 +25,19 @@ enum VillageText {
         language == .korean ? "\(building.koreanName) 완성 🎉" : "\(building.englishName) built 🎉"
     }
 
+    /// 혼잣말 (`오두막까지 🧱1`)
+    static func almost(_ building: VillageBuilding, _ resource: VillageResource, _ amount: Int, in language: MenuLanguage) -> String {
+        language == .korean ? "\(building.koreanName)까지 \(resource.icon)\(amount)" : "\(building.englishName): \(resource.icon)\(amount) to go"
+    }
+
+    /// 오늘 몫 끝 (`오늘 벽돌 끝`)
+    static func doneToday(_ resource: VillageResource, in language: MenuLanguage) -> String {
+        language == .korean ? "오늘 \(resource.name(in: language)) 끝" : "\(resource.name(in: language)) done today"
+    }
+
+    /// 완성을 함께 기뻐함
+    static let cheer = "♪"
+
     static func tomorrow(in language: MenuLanguage) -> String {
         language == .korean ? "내일 또" : "More tomorrow"
     }
@@ -77,6 +90,10 @@ enum VillageText {
 
     static func hide(in language: MenuLanguage) -> String {
         language == .korean ? "마을 숨기기" : "Hide Village"
+    }
+
+    static func chatter(in language: MenuLanguage) -> String {
+        language == .korean ? "마을 수다" : "Village Chatter"
     }
 
     static func rightCorner(in language: MenuLanguage) -> String {

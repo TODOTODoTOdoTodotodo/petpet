@@ -38,6 +38,8 @@ struct Loadout {
     /// 가장 짧은 응원 간격
     var cheerInterval: TimeInterval? { perks.compactMap(\.cheerInterval).min() }
     var leadsTrain: Bool { perks.contains { $0.leadsTrain } }
+    /// 마을에서 맡는 말 (첫 옵션의 것)
+    var villageRole: VillageRole? { perks.lazy.compactMap(\.villageRole).first }
 
     func shape(_ aura: inout RaidAura) {
         perks.forEach { $0.shape(&aura) }

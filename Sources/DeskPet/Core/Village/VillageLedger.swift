@@ -3,7 +3,8 @@ import Foundation
 /// This object is responsible for the village's record and the sums that come from it: cumulative resources that only
 /// grow, today's gains under each daily cap (starting over on a new local day), the buildings already built and
 /// building whatever the totals now allow, how far the next building is, which short resource pets should mention,
-/// spare finds left to hand over, and whether stand-in bricks apply because no finished work arrived for a week.
+/// spare finds left to hand over, whether stand-in bricks apply because no finished work arrived for a week, and what
+/// pets already said about it today (three lines a day, each once, and one "done today" per resource).
 final class VillageLedger {
     /// 끝낸 일이 이만큼 없으면 사용 시간으로 대체 벽돌
     static let standInAfter: TimeInterval = 7 * 24 * 3600
@@ -18,6 +19,10 @@ final class VillageLedger {
         var deposits: [String: Int] = [:]
         var startedAt: Double = 0
         var lastWorkAt: Double?
+        /// 혼잣말과 오늘 몫 끝을 센 날, 그날 한 혼잣말, 그날 끝을 말한 자원
+        var talkDay = ""
+        var chatters: [String] = []
+        var doneSaid: [String] = []
 
         init(startedAt: Double) {
             self.startedAt = startedAt
@@ -32,6 +37,9 @@ final class VillageLedger {
             deposits = try box.decodeIfPresent([String: Int].self, forKey: .deposits) ?? [:]
             startedAt = try box.decodeIfPresent(Double.self, forKey: .startedAt) ?? 0
             lastWorkAt = try box.decodeIfPresent(Double.self, forKey: .lastWorkAt)
+            talkDay = try box.decodeIfPresent(String.self, forKey: .talkDay) ?? ""
+            chatters = try box.decodeIfPresent([String].self, forKey: .chatters) ?? []
+            doneSaid = try box.decodeIfPresent([String].self, forKey: .doneSaid) ?? []
         }
     }
 
@@ -143,6 +151,39 @@ final class VillageLedger {
         guard spare(of: itemID, found: found) > 0, canEarnMore(.decor, on: day) else { return false }
         record.deposits[itemID, default: 0] += 1
         return true
+    }
+
+    // MARK: - Talk
+
+    /// 하루 혼잣말 수
+    static let chattersPerDay = 3
+
+    /// 그날 이 혼잣말을 해도 되는지 (하루 3번, 같은 문구는 한 번)
+    func mayChatter(_ text: String, on day: String) -> Bool {
+        let said = record.talkDay == day ? record.chatters : []
+        return said.count < Self.chattersPerDay && !said.contains(text)
+    }
+
+    func chattered(_ text: String, on day: String) {
+        startTalk(on: day)
+        record.chatters.append(text)
+    }
+
+    /// 오늘 몫을 막 채워 아직 말하지 않은 자원인지
+    func owesDoneNote(_ resource: VillageResource, on day: String) -> Bool {
+        !canEarnMore(resource, on: day) && !(record.talkDay == day && record.doneSaid.contains(resource.rawValue))
+    }
+
+    func noteDone(_ resource: VillageResource, on day: String) {
+        startTalk(on: day)
+        record.doneSaid.append(resource.rawValue)
+    }
+
+    private func startTalk(on day: String) {
+        guard record.talkDay != day else { return }
+        record.talkDay = day
+        record.chatters = []
+        record.doneSaid = []
     }
 
     // MARK: - Finished work

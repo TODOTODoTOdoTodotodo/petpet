@@ -63,7 +63,7 @@ final class BehaviorPlanner {
     /// 대기가 끝난 펫의 다음 행동
     func next(after pet: Pet, in world: World, context: PetContext) -> PetBehavior {
         if context.idleSeconds >= Self.sleepAfterIdleSeconds {
-            return SleepBehavior()
+            return context.places?.bed(for: pet) ?? SleepBehavior()
         }
         let vigor = context.vigor
         if vigor == .exhausted {
@@ -110,7 +110,7 @@ final class BehaviorPlanner {
             (8 * vigor.leapFactor * gear.everyday(.sprint), { WalkBehavior(name: "sprinting", direction: self.strollDirection(for: pet, in: world),
                                                   speed: PetPhysics.sprintSpeed, duration: self.random.uniform(0.8, 1.6)) }),
             (14, { IdleBehavior(duration: self.random.uniform(1.5, 3.0), lookAtUser: true) }),
-            (12 * vigor.restFactor * gear.everyday(.rest), { self.tiredRest(for: pet, vigor: vigor) }),
+            (12 * vigor.restFactor * gear.everyday(.rest), { self.tiredRest(for: pet, vigor: vigor, places: context.places) }),
         ]
         if canJump(pet, in: world) {
             options.append((12 * vigor.leapFactor * gear.everyday(.jump), {
@@ -250,9 +250,15 @@ final class BehaviorPlanner {
     // MARK: - Helpers
 
     /// 지친 펫은 가끔 한숨 쉬며 쉼
-    private func tiredRest(for pet: Pet, vigor: Vigor) -> PetBehavior {
+    /// 지쳐 쉬기. 쉴 곳(꽃밭)이 가까우면 거기까지 걸어가 쉼
+    private func tiredRest(for pet: Pet, vigor: Vigor, places: RestPlaces?) -> PetBehavior {
         if vigor >= .weary, random.chance(0.25) {
             pet.say(Vigor.sighText, for: 1.6)
+        }
+        if let x = places?.restSpot(for: pet), abs(x - pet.position.x) > 12 {
+            let speed = PetPhysics.walkSpeed * vigor.speedFactor
+            return WalkBehavior(name: "toRestSpot", direction: x > pet.position.x ? .east : .west, speed: speed,
+                                duration: TimeInterval(abs(x - pet.position.x) / (speed * pet.motionScale)) + 2, targetX: x)
         }
         return rest()
     }

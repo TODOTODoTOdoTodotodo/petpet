@@ -26,7 +26,7 @@ final class VillageStore {
 }
 
 /// This object is responsible for the Village submenu as data (the next building and progress, what each resource
-/// earned today, handing over spare finds, hiding the village and moving it to the right corner) and for carrying out
+/// earned today, handing over spare finds, hiding the village, moving it to the right corner and the pets' village chatter) and for carrying out
 /// those choices: saving the setting, applying it to the village, and recording a handed-over find as decor.
 final class VillageMenu: MenuCommandHandler {
     private let guide: VillageGuide
@@ -47,6 +47,7 @@ final class VillageMenu: MenuCommandHandler {
     func apply() {
         guide.isHidden = settings.villageHidden
         guide.onRight = settings.villageOnRight
+        guide.chatters = settings.villageChatter
         guide.language = { [settings] in settings.menuLanguage }
     }
 
@@ -68,6 +69,7 @@ final class VillageMenu: MenuCommandHandler {
             .separator,
             .command(VillageText.hide(in: language), .village(.toggleHidden), checked: settings.villageHidden),
             .command(VillageText.rightCorner(in: language), .village(.toggleRight), checked: settings.villageOnRight),
+            .command(VillageText.chatter(in: language), .village(.toggleChatter), checked: settings.villageChatter),
         ]
         return .submenu(VillageText.menuTitle(in: language), nodes)
     }
@@ -102,6 +104,9 @@ final class VillageMenu: MenuCommandHandler {
         case .toggleRight:
             settings.villageOnRight.toggle()
             guide.onRight = settings.villageOnRight
+        case .toggleChatter:
+            settings.villageChatter.toggle()
+            guide.chatters = settings.villageChatter
         }
         store.save(guide.ledger)
         onChange?()

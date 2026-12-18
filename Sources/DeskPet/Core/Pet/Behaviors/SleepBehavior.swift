@@ -24,7 +24,7 @@ final class SleepBehavior: PetBehavior {
     func step(_ pet: Pet, in world: World, context: PetContext, dt: TimeInterval) -> PetBehavior? {
         guard pet.followSupport(in: world) else { return AirborneBehavior.falling() }
         if context.idleSeconds < Self.wakeInputSeconds {
-            return wake(pet)
+            return Self.wake(pet)
         }
         elapsed += dt
         sinceBubble += dt
@@ -36,14 +36,15 @@ final class SleepBehavior: PetBehavior {
     }
 
     func poked(_ pet: Pet, streak: Int) -> PetBehavior? {
-        wake(pet)
+        Self.wake(pet)
     }
 
     func announcing(_ pet: Pet, for duration: TimeInterval) -> PetBehavior? {
         GroundReaction.announcing(pet, for: duration)
     }
 
-    private func wake(_ pet: Pet) -> PetBehavior {
+    /// 놀라며 깨어 깡충
+    static func wake(_ pet: Pet) -> PetBehavior {
         pet.say(Chatter.surprised)
         return AirborneBehavior.hop(name: "waking", motionScale: pet.motionScale)
     }

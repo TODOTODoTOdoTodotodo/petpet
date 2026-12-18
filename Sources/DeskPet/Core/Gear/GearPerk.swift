@@ -30,9 +30,18 @@ struct RaidAura: Equatable {
     static let none = RaidAura()
 }
 
+/// 마을에서 맡는 말 (모자 담당)
+enum VillageRole: Equatable {
+    /// 다음 건물 발표, 완성 축하 시작
+    case announcer
+    /// 그 자원의 얻는 법, 혼잣말, 오늘 몫 끝
+    case resource(VillageResource)
+}
+
 /// This object is responsible for the messages one gear option answers: how it tilts everyday choices and raid
-/// attacks, how it tunes a raiding pet's speed, rest, recoil, stomp height and throws, and what it adds to the
-/// whole party. Every answer defaults to "no change", so an option only states what it actually changes.
+/// attacks, how it tunes a raiding pet's speed, rest, recoil, stomp height and throws, what it adds to the
+/// whole party, and which village line the pet takes on. Every answer defaults to "no change", so an option only
+/// states what it actually changes.
 protocol GearPerk {
     /// 기록용 영어 이름 (소문자)
     var id: String { get }
@@ -62,6 +71,8 @@ protocol GearPerk {
     var leadsTrain: Bool { get }
     /// 싸우는 펫 모두에게 거는 효과를 더함
     func shape(_ aura: inout RaidAura)
+    /// 마을에서 맡는 말 (nil이면 맡지 않음)
+    var villageRole: VillageRole? { get }
 }
 
 extension GearPerk {
@@ -76,4 +87,5 @@ extension GearPerk {
     var cheerInterval: TimeInterval? { nil }
     var leadsTrain: Bool { false }
     func shape(_ aura: inout RaidAura) {}
+    var villageRole: VillageRole? { nil }
 }
