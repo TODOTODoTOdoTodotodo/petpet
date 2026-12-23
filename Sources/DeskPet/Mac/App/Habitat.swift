@@ -9,8 +9,11 @@ final class Habitat {
     private let senses = MacHostSenses()
     private let dragInput: PetDragInput
     private var timer: Timer?
+    /// 틱마다 함께 할 일 (메뉴 막대 달리기)
+    var onTick: ((TimeInterval) -> Void)?
 
     var world: World { loop.world }
+    var secondsSinceUserInput: TimeInterval { senses.secondsSinceUserInput() }
 
     /// 마이크가 쓰이는 동안(통화 중) 조용히 할지
     var quietDuringCalls: Bool {
@@ -55,7 +58,9 @@ final class Habitat {
         PetLogger.shared.log("⌨️ key-press counter starts at \(KeyPressCounter.total()) (counts only)")
         loop.tick(now: CACurrentMediaTime())
         let timer = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in
-            self?.loop.tick(now: CACurrentMediaTime())
+            let now = CACurrentMediaTime()
+            self?.loop.tick(now: now)
+            self?.onTick?(now)
         }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer

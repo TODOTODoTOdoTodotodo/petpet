@@ -61,11 +61,14 @@ protocol PetAppearance: AnyObject {
     func handShift(for kind: AnimationKind, facing: Facing, elapsed: TimeInterval) -> CGVector
     /// 애니메이션 한 바퀴 시간
     func cycleDuration(of kind: AnimationKind, facing: Facing) -> TimeInterval
+    /// 그 동작의 프레임 수
+    func frameCount(of kind: AnimationKind, facing: Facing) -> Int
 }
 
 extension PetAppearance {
     var hatAnchor: CGVector { .zero }
     var aimBias: Double { 0 }
+    func frameCount(of kind: AnimationKind, facing: Facing) -> Int { 1 }
     func headShift(for kind: AnimationKind, facing: Facing, elapsed: TimeInterval) -> CGVector { .zero }
     func handShift(for kind: AnimationKind, facing: Facing, elapsed: TimeInterval) -> CGVector {
         headShift(for: kind, facing: facing, elapsed: elapsed)

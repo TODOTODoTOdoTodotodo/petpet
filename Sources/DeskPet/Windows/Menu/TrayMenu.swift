@@ -17,7 +17,8 @@ final class TrayMenu {
     private var nextID: UINT = 0
     private(set) var isShown = false
     /// 펫 그림 아이콘 (없으면 기본 앱 아이콘)
-    var icon: HICON?
+    private(set) var icon: HICON?
+    private(set) var tip = "DeskPet"
 
     init(window: HWND) {
         self.window = window
@@ -25,18 +26,46 @@ final class TrayMenu {
 
     /// 트레이에 아이콘을 올림 (탐색기가 다시 시작돼도 다시 부름)
     @discardableResult
-    func show(tip: String) -> Bool {
+    func show() -> Bool {
         var data = baseData()
         data.uFlags = UINT(NIF_ICON | NIF_MESSAGE | NIF_TIP)
         data.uCallbackMessage = Self.callbackMessage
-        // 펫 그림 아이콘, 없으면 기본 앱 아이콘 (IDI_APPLICATION)
+        fillIcon(&data)
+        fillTip(&data)
+        isShown = Shell_NotifyIconW(DWORD(NIM_ADD), &data)
+        return isShown
+    }
+
+    /// 아이콘만 바꿈. 아직 안 올렸으면 올릴 때 씀
+    func update(icon: HICON?) {
+        self.icon = icon
+        guard isShown else { return }
+        var data = baseData()
+        data.uFlags = UINT(NIF_ICON)
+        fillIcon(&data)
+        _ = Shell_NotifyIconW(DWORD(NIM_MODIFY), &data)
+    }
+
+    /// 포인터를 올리면 뜨는 설명만 바꿈
+    func update(tip: String) {
+        self.tip = tip
+        guard isShown else { return }
+        var data = baseData()
+        data.uFlags = UINT(NIF_TIP)
+        fillTip(&data)
+        _ = Shell_NotifyIconW(DWORD(NIM_MODIFY), &data)
+    }
+
+    /// 펫 그림 아이콘, 없으면 기본 앱 아이콘 (IDI_APPLICATION)
+    private func fillIcon(_ data: inout NOTIFYICONDATAW) {
         data.hIcon = icon ?? LoadIconW(nil, UnsafePointer<WCHAR>(bitPattern: 32512))
+    }
+
+    private func fillTip(_ data: inout NOTIFYICONDATAW) {
         let units = Array(tip.utf16.prefix(127)) + [0]
         withUnsafeMutableBytes(of: &data.szTip) { target in
             units.withUnsafeBytes { source in target.copyMemory(from: source) }
         }
-        isShown = Shell_NotifyIconW(DWORD(NIM_ADD), &data)
-        return isShown
     }
 
     func remove() {

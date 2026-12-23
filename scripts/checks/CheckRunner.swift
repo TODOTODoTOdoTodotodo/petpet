@@ -44,6 +44,7 @@ struct CheckRunner {
         RaidChecks.run(check)
         GearChecks.run(check)
         VillageChecks.run(check)
+        LoadChecks.run(check, skinsDirectory: skins)
         HeadTrackerChecks.run(check, skinsDirectory: skins)
         AppMenuChecks.run(check, skinsDirectory: skins)
 

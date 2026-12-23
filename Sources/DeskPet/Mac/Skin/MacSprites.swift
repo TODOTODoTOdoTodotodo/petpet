@@ -19,6 +19,14 @@ enum MacSpriteLoader {
         return LoadedSprite(frame: texture, pixels: pixels)
     }
 
+    /// CGImage를 미리 곱한 BGRA 그림으로 (pixels(of:)가 이미 곱한 값을 줌)
+    static func premultiplied(_ image: CGImage) -> PremultipliedImage? {
+        guard let pixels = pixels(of: image) else { return nil }
+        var bgra = pixels.rgba
+        for index in stride(from: 0, to: bgra.count, by: 4) { bgra.swapAt(index, index + 2) }
+        return PremultipliedImage(width: pixels.width, height: pixels.height, bgra: bgra)
+    }
+
     /// CGImage를 위쪽 줄부터의 RGBA 픽셀로
     static func pixels(of image: CGImage) -> SpritePixels? {
         let width = image.width

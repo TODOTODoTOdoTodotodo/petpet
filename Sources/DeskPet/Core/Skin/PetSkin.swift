@@ -80,7 +80,17 @@ final class PetSkin<Frame>: PetAppearance {
         return Double(clip.frames.count) * clip.interval
     }
 
+    func frameCount(of kind: AnimationKind, facing: Facing) -> Int {
+        clip(for: kind, facing: facing)?.frames.count ?? 0
+    }
+
     // MARK: - Frame choice
+
+    /// 그 동작의 모든 프레임 (아이콘용으로 한꺼번에 자를 때)
+    func strip(for kind: AnimationKind, facing: Facing) -> [SpriteFrame<Frame>] {
+        guard let clip = clip(for: kind, facing: facing) else { return [] }
+        return clip.frames.map { SpriteFrame(texture: $0, mirrored: clip.mirrored) }
+    }
 
     func sprite(for kind: AnimationKind, facing: Facing, elapsed: TimeInterval) -> SpriteFrame<Frame>? {
         guard let clip = clip(for: kind, facing: facing), !clip.frames.isEmpty else { return nil }

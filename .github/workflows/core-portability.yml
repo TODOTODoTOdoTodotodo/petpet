@@ -202,6 +202,12 @@ jobs:
           if ($r.usage.summary -ne '5h 85%') { throw "usage summary '$($r.usage.summary)'" }
           if ($r.usage.vigor -ne 2) { throw "vigor $($r.usage.vigor), expected weary (2)" }
           if (-not $r.trayPetIcon) { throw "tray icon is not the pet" }
+          # 컴퓨터 상태: 트레이 펫이 달리고, CPU와 메모리 수치가 트레이 설명에 나옴
+          $l = $r.load
+          Write-Host "load: $($l | ConvertTo-Json -Compress), per swap $([math]::Round($l.swapMilliseconds / [math]::Max($l.swaps, 1), 3)) ms"
+          if ($l.cpu -lt 0 -or $l.memory -lt 1) { throw "load was not read: cpu $($l.cpu) memory $($l.memory)" }
+          if ($l.swaps -lt 2 * $seconds) { throw "tray pet barely ran: $($l.swaps) icon swaps in ${seconds}s" }
+          if ($l.tip -notlike '*CPU*%*%*') { throw "tray tip has no numbers: '$($l.tip)'" }
           Write-Host "tray icon shown: $($r.tray), visible pet pixels: $visible, rode $($f.owner) by $($f.petMoved -join ','), gestures: $($d.gestures -join '; ')"
           Write-Host "bubbles painted: $($r.stage.bubblesPainted) (color pixels $($r.stage.bubbleColorPixels)), clicked $($s.item), renamed: $($s.renamed)"
       - name: Upload smoke report

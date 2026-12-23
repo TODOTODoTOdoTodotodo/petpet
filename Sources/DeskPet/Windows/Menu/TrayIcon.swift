@@ -1,14 +1,15 @@
 import Foundation
 import WinSDK
 
-/// This object is responsible for turning a pet's standing picture into the small notification-area icon: it crops
-/// the picture to the pet's drawn pixels, centers it in a square, scales it with nearest-neighbor sampling so the
-/// pixel art stays sharp, and builds a 32-bit icon with straight alpha (the layout icons use).
+/// This object is responsible for turning a pet's standing picture into the small notification-area icon: it cuts
+/// the picture with the crop shared by the motion's frames (`IconCrop`, nearest-neighbor so the pixel art stays sharp)
+/// and builds a 32-bit icon with straight alpha (the layout icons use).
 enum TrayIcon {
     /// 펫 그림 → 트레이 아이콘. 못 만들면 nil (그때는 기본 앱 아이콘)
-    static func make(from image: PremultipliedImage, mirrored: Bool = false) -> HICON? {
+    static func make(from image: PremultipliedImage, crop: IconCrop, mirrored: Bool = false) -> HICON? {
         let side = Int(GetSystemMetricsForDpi(SM_CXSMICON, GetDpiForSystem()))
-        guard side > 0, let pixels = square(image, side: side, mirrored: mirrored) else { return nil }
+        guard side > 0 else { return nil }
+        let pixels = square(image, crop: crop, side: side, mirrored: mirrored)
 
         var info = BITMAPINFO()
         info.bmiHeader.biSize = DWORD(MemoryLayout<BITMAPINFOHEADER>.size)
@@ -34,35 +35,15 @@ enum TrayIcon {
         return made
     }
 
-    /// 그린 픽셀만 잘라 정사각형 가운데에 두고 side로 늘린 곧은 알파 BGRA
-    private static func square(_ image: PremultipliedImage, side: Int, mirrored: Bool) -> [UInt8]? {
-        var left = image.width, top = image.height, right = -1, bottom = -1
-        for y in 0..<image.height {
-            for x in 0..<image.width where image.bgra[(y * image.width + x) * 4 + 3] > 0 {
-                left = min(left, x); right = max(right, x)
-                top = min(top, y); bottom = max(bottom, y)
-            }
-        }
-        guard right >= left, bottom >= top else { return nil }
-        let span = max(right - left, bottom - top) + 1
-        let originX = left - (span - (right - left + 1)) / 2
-        // 발이 아이콘 바닥에 닿게 아래를 맞춤
-        let originY = bottom + 1 - span
-        var pixels = [UInt8](repeating: 0, count: side * side * 4)
-        for row in 0..<side {
-            for column in 0..<side {
-                var x = originX + (column * 2 + 1) * span / (side * 2)
-                let y = originY + (row * 2 + 1) * span / (side * 2)
-                if mirrored { x = originX + span - 1 - (x - originX) }
-                guard x >= 0, x < image.width, y >= 0, y < image.height else { continue }
-                let source = (y * image.width + x) * 4, target = (row * side + column) * 4
-                let alpha = Int(image.bgra[source + 3])
-                guard alpha > 0 else { continue }
-                // 미리 곱한 값 → 곧은 알파
-                for channel in 0..<3 {
-                    pixels[target + channel] = UInt8(min(Int(image.bgra[source + channel]) * 255 / alpha, 255))
-                }
-                pixels[target + 3] = UInt8(alpha)
+    /// 잘라 side로 늘린 곧은 알파 BGRA
+    private static func square(_ image: PremultipliedImage, crop: IconCrop, side: Int, mirrored: Bool) -> [UInt8] {
+        var pixels = crop.cut(image, size: side, mirrored: mirrored).bgra
+        for index in stride(from: 0, to: pixels.count, by: 4) {
+            let alpha = Int(pixels[index + 3])
+            guard alpha > 0 else { continue }
+            // 미리 곱한 값 → 곧은 알파
+            for channel in 0..<3 {
+                pixels[index + channel] = UInt8(min(Int(pixels[index + channel]) * 255 / alpha, 255))
             }
         }
         return pixels

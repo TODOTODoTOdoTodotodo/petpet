@@ -24,6 +24,9 @@ final class AppController: NSObject, NSApplicationDelegate {
     /// AI 도구 훅이 남긴 신호와, 그 세션이 사는 앱 찾기
     private let agentInbox = AgentSignalInbox(folder: AgentSignalInbox.homeFolder)
     private let agentHosts = AgentHostFinder()
+    /// CPU 부하만큼 달리는 메뉴 막대 펫과 CPU, 메모리 수치
+    private let load = LoadMonitor(source: MacLoadSource(), framesPerSecond: 15)
+    private var statusRunner: StatusRunner!
     /// 새 판 알림 (실행 시·메뉴)
     private var updates: UpdateCenter!
     /// 메뉴에 보일 Claude 사용량 요약. nil이면 사용량 정보 없음, ""이면 모두 초기화됨
@@ -114,6 +117,7 @@ final class AppController: NSObject, NSApplicationDelegate {
                           lineup: { [unowned self] in self.lineup.statusMenuNodes() },
                           collection: { [unowned self] in self.collection.menuNode() },
                           village: { [unowned self] in self.village.menuNode() },
+                          load: load,
                           handlers: [lineup, collection, village, updates])
         appMenu.onChange = { [weak self] in self?.rebuildMenu() }
         appMenu.applySettingsToPets()
@@ -129,9 +133,9 @@ final class AppController: NSObject, NSApplicationDelegate {
         collection.syncPets()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.title = "👾"
         statusItem.button?.toolTip = "DeskPet"
         rebuildMenu()
+        startStatusRunner()
         aimCollectedItems()
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             self?.aimCollectedItems()
@@ -159,6 +163,19 @@ final class AppController: NSObject, NSApplicationDelegate {
         }
         agentInbox.start()
         updates.checkAtLaunch(enabled: settings.checksUpdatesAtLaunch)
+    }
+
+    /// 메뉴 막대 버튼에 👾나 달리는 펫, 수치를 그리기 시작
+    private func startStatusRunner() {
+        guard let button = statusItem.button else { return }
+        statusRunner = StatusRunner(button: button)
+        statusRunner.language = { [unowned self] in self.settings.menuLanguage }
+        statusRunner.onResize = { [weak self] in self?.aimCollectedItems() }
+        load.look = { [weak self] in self?.habitat.roster.residents.first?.appearance }
+        load.idleSeconds = { [weak self] in self?.habitat.secondsSinceUserInput ?? 0 }
+        load.reducesMotion = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+        load.display = self
+        habitat.onTick = { [weak self] now in self?.load.tick(now: now) }
     }
 
     /// Claude 사용량을 펫 기력과 메뉴 요약에 반영
@@ -217,6 +234,17 @@ final class AppController: NSObject, NSApplicationDelegate {
 
     private func rebuildMenu() {
         statusItem.menu = menuRenderer.menu(from: appMenu.nodes())
+    }
+}
+
+extension AppController: LoadDisplay {
+    func show(_ pose: RunnerPose?, of look: PetAppearance?) {
+        statusRunner.show(pose, of: look)
+    }
+
+    func show(_ numbers: LoadNumbers?) {
+        statusRunner.show(numbers)
+        menuRenderer.refresh(statusItem.menu, with: appMenu.loadRows())
     }
 }
 

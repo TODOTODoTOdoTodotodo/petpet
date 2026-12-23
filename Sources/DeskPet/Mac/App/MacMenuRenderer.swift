@@ -14,6 +14,18 @@ final class MacMenuRenderer: NSObject, NSMenuDelegate {
         commandMenu(from: nodes)
     }
 
+    /// 메뉴를 다시 만들지 않고 살아 있는 줄의 제목만 바꿈 (열어 둔 하위 메뉴가 닫히지 않게)
+    func refresh(_ menu: NSMenu?, with rows: [MenuNode]) {
+        for row in rows {
+            guard let live = row.live else { continue }
+            menu?.items.first { $0.identifier == Self.identifier(live) }?.title = row.title
+        }
+    }
+
+    private static func identifier(_ row: LiveRow) -> NSUserInterfaceItemIdentifier {
+        NSUserInterfaceItemIdentifier("live." + row.rawValue)
+    }
+
     private func commandMenu(from nodes: [MenuNode]) -> CommandMenu {
         let menu = CommandMenu()
         nodes.map(item(from:)).forEach(menu.addItem)
@@ -50,6 +62,7 @@ final class MacMenuRenderer: NSObject, NSMenuDelegate {
         row.state = node.checked ? .on : .off
         row.isEnabled = node.enabled
         row.toolTip = node.toolTip
+        row.identifier = node.live.map(Self.identifier)
         if let icon = node.icon {
             row.image = DotArt.icon(named: icon.name, rows: icon.rows, palette: icon.palette, silhouette: icon.silhouette)
         }

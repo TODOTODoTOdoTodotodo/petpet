@@ -12,6 +12,7 @@ struct MenuIcon: Equatable {
 /// 메뉴바 메뉴의 켜고 끄는 항목
 enum MenuToggle: Equatable {
     case skillJumps, followDisplay, quietDuringCalls, tiresWithUsage, agentSignals, dockVisits, tossNotices, monsterClicks, monsterOnSchedules, typing, pointerPranks, workRhythm
+    case menuBarRunner, loadNumbers
     case schedules, scheduleTitles, updateCheck
 }
 
@@ -62,6 +63,11 @@ enum MenuCommand: Equatable {
     case platform(PlatformAction)
 }
 
+/// 메뉴가 열린 동안에도 제목이 바뀌는 줄
+enum LiveRow: String {
+    case cpu, memory
+}
+
 /// This object is responsible for describing one menu row as plain data — its title, check mark, icon and what
 /// choosing it does — so the shared code builds every DeskPet menu once and each platform only renders it
 /// (`NSMenu` on macOS, `HMENU` on Windows) and hands the chosen `MenuCommand` back.
@@ -85,6 +91,8 @@ struct MenuNode: Equatable {
     var toolTip: String?
     /// 키보드 단축키 (맥 메뉴만)
     var key = ""
+    /// 메뉴를 다시 만들지 않고 제목만 바꿀 줄이면 그 이름
+    var live: LiveRow?
 
     static let separator = MenuNode(title: "", kind: .separator)
 

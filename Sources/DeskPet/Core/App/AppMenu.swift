@@ -12,6 +12,8 @@ protocol AppMenuHost: AnyObject {
     var supportsDockVisits: Bool { get }
     /// 일정 말풍선이 있는지 (맥만). 없으면 일정 알림 때 몬스터 항목을 숨김
     var supportsSchedules: Bool { get }
+    /// 앱 아이콘이 메뉴 막대가 아니라 트레이에 있는지 (윈도우)
+    var livesInTray: Bool { get }
     /// 껍데기 쪽에 적용할 설정이 바뀜 (값은 settings에서 읽음)
     func settingChanged(_ command: MenuCommand)
     func run(_ action: PlatformAction)
@@ -20,6 +22,7 @@ protocol AppMenuHost: AnyObject {
 extension AppMenuHost {
     var supportsDockVisits: Bool { false }
     var supportsSchedules: Bool { false }
+    var livesInTray: Bool { false }
 }
 
 /// This object is responsible for the status menu (macOS menu bar 👾, Windows tray) as data: pets, collection,
@@ -32,6 +35,7 @@ final class AppMenu {
     private let lineup: () -> [MenuNode]
     private let collection: () -> MenuNode
     private let village: (() -> MenuNode)?
+    private let load: LoadMonitor?
     private let handlers: [MenuCommandHandler]
     private weak var host: AppMenuHost?
     /// 메뉴를 다시 그려야 할 때
@@ -40,6 +44,7 @@ final class AppMenu {
     /// lineup·collection·village: 메뉴에 넣을 펫 구성, 도감, 마을 항목. handlers: 그 명령을 처리하는 쪽
     init(settings: PetSettings, roster: PetRoster, host: AppMenuHost,
          lineup: @escaping () -> [MenuNode], collection: @escaping () -> MenuNode, village: (() -> MenuNode)? = nil,
+         load: LoadMonitor? = nil,
          handlers: [MenuCommandHandler]) {
         self.settings = settings
         self.roster = roster
@@ -47,6 +52,7 @@ final class AppMenu {
         self.lineup = lineup
         self.collection = collection
         self.village = village
+        self.load = load
         self.handlers = handlers
     }
 
@@ -63,12 +69,14 @@ final class AppMenu {
         roster.raid.acceptsClicks = settings.monsterClicksEnabled
         roster.raid.summonsOnSchedules = settings.monsterOnSchedules
         roster.aim.accuracy = settings.throwAccuracy
+        load?.runs = settings.runsInMenuBar
+        load?.showsNumbers = settings.showsLoadNumbers
     }
 
     func nodes() -> [MenuNode] {
         let language = settings.menuLanguage
         func text(_ key: MenuText) -> String { key.text(in: language) }
-        var nodes: [MenuNode] = [.heading("🐾 DeskPet"), .separator]
+        var nodes: [MenuNode] = [.heading("🐾 DeskPet")] + loadRows() + [.separator]
         nodes += lineup()
         nodes.append(collection())
         if let village { nodes.append(village()) }
@@ -96,6 +104,9 @@ final class AppMenu {
                 .command(MenuText.accuracy(level, in: language), .throwAccuracy(level), checked: level == settings.throwAccuracy)
             }),
             .command(text(.breakReminders), .toggle(.workRhythm), checked: settings.workRhythmEnabled),
+        ]
+        if load != nil { nodes.append(.submenu(text(.computerStatus), statusItems(text))) }
+        nodes += [
             .submenu(text(.raid), raidItems(text)),
             .separator,
             .submenu(text(.petSize), PetSettings.scales.map { scale in
@@ -169,6 +180,25 @@ final class AppMenu {
         onChange?()
     }
 
+    /// 머리줄 아래 CPU와 메모리 줄 (수치 보기를 켰을 때만)
+    func loadRows() -> [MenuNode] {
+        guard let numbers = load?.numbers else { return [] }
+        var cpu = MenuNode.info(numbers.cpuLine())
+        cpu.live = .cpu
+        var memory = MenuNode.info(numbers.memoryLine(in: settings.menuLanguage))
+        memory.live = .memory
+        return [cpu, memory]
+    }
+
+    /// 컴퓨터 상태 하위 메뉴: 달리기, 수치 보기
+    private func statusItems(_ text: (MenuText) -> String) -> [MenuNode] {
+        let run: MenuText = host?.livesInTray == true ? .runInTray : .runInMenuBar
+        return [
+            .command(text(run), .toggle(.menuBarRunner), checked: settings.runsInMenuBar),
+            .command(text(.showLoadNumbers), .toggle(.loadNumbers), checked: settings.showsLoadNumbers),
+        ]
+    }
+
     /// 레이드 하위 메뉴: 소환, 클릭으로 거들기, (일정 말풍선이 있으면) 일정 알림 때 몬스터
     private func raidItems(_ text: (MenuText) -> String) -> [MenuNode] {
         var items: [MenuNode] = [
@@ -198,6 +228,12 @@ final class AppMenu {
         case .workRhythm:
             settings.workRhythmEnabled.toggle()
             roster.rhythm.isEnabled = settings.workRhythmEnabled
+        case .menuBarRunner:
+            settings.runsInMenuBar.toggle()
+            load?.runs = settings.runsInMenuBar
+        case .loadNumbers:
+            settings.showsLoadNumbers.toggle()
+            load?.showsNumbers = settings.showsLoadNumbers
         case .quietDuringCalls:
             settings.quietDuringCalls.toggle()
         case .tiresWithUsage:

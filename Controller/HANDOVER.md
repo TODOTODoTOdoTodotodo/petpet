@@ -36,6 +36,7 @@ macOS 상주형 데스크톱 펫 **DeskPet**의 구조, 빌드·검증 절차, �
      **계절 물건 (수집 4단계):** 12~2월 눈송이, 3~4월 벚꽃. 드문 물건이 놓이면 펫들이 돌아보며 !, 날아갈 때 반짝임 꼬리.
   22. **로그:** `~/Library/Logs/DeskPet/pet_debug.log`에 행동 전환만 기록.
   23. **마을 (1, 2, 3a단계):** 주 모니터 바닥 구석에 모닥불부터 천막, 오두막, 꽃밭, 일터(서고나 대장간)가 자람. 함께한 시간 🪵, AI 작업 끝남 🧱, 레이드 승리 🪨, 남는 물건 맡기기 🎀, 쉬는 시간 🌼으로 쌓이고(줄지 않음, 하루 상한), 생기면 펫이 머리에 이고 마을로 나름. 마을을 누르면 펫들이 다음 건물, 모자란 양, 얻는 법을 말함. 2단계: 하루 3번 혼잣말, 오늘 몫 끝, 모자별 담당, 완성 축하 춤, 잠들 때 오두막, 천막, 모닥불로 감, 지친 펫은 꽃밭에서 쉼. 3a단계: 벽돌 갈래(AI 작업은 서고, 대체 벽돌은 대장간)로 일터가 정해지고, 사용 30분마다 펫 하나가 일터에서 10초 일함, 도감에 `(맡김 3)`. 메뉴 **🏘️ 마을**.
+  24. **컴퓨터 상태 (기본 꺼짐):** 메뉴 막대(윈도우는 트레이)에서 첫 번째 펫이 CPU 부하만큼 빨리 달리고, CPU와 메모리 수치를 메뉴 막대, 메뉴 맨 위, 트레이 설명에 보임. 설계 문서 6.33, 기획 `Controller/LOAD_RUNNER_PLAN.md`.
 
 ---
 
@@ -111,6 +112,12 @@ private/
 │   │   │   ├── GearPerk.swift         # 장비 옵션 역할(평소 비중, 레이드 공격, 모두에게 거는 효과 RaidAura)
 │   │   │   ├── HatPerks.swift         # 모자 8종의 옵션(날쌘, 단단한, 가벼운, 다정한, 느긋한, 들뜬, 신비한, 대장)과 별똥 무기
 │   │   │   └── Loadout.swift          # 펫 하나의 옵션을 묶어 답함 (Pet.loadout, 쓴 모자에서 만듦)
+│   │   ├── Load/
+│   │   │   ├── LoadMeter.swift        # CPU 틱 차이 → 부드러운 부하, 메모리 (3초마다), 읽기 약속(LoadSource)
+│   │   │   ├── LoadNumbers.swift      # CPU와 메모리 수치 글 (메뉴 막대, 메뉴 줄, 트레이 설명)
+│   │   │   ├── IconRunner.swift       # 부하 → 초당 걷기 바퀴, 지금 프레임, 잠, 동작 줄이기
+│   │   │   ├── IconCrop.swift         # 한 동작의 모든 프레임을 같은 정사각형으로 자름
+│   │   │   └── LoadMonitor.swift      # 켜진 것만 읽고, 그림이나 숫자가 바뀔 때만 LoadDisplay에 알림
 │   │   ├── Village/
 │   │   │   ├── VillageResource.swift  # 자원 5종(목재, 벽돌, 돌, 장식, 꽃): 그림, 하루 상한, 안내 순서, 머리에 일 도트
 │   │   │   ├── VillagePlan.swift      # 건물 순서와 누적 기준(모닥불, 천막, 오두막, 꽃밭), 건물 도트 장과 칸 크기
@@ -149,6 +156,8 @@ private/
 │       ├── main.swift
 │       ├── App/
 │       │   ├── AppController.swift    # 앱 수명주기, 공통 메뉴(AppMenu)를 메뉴바(👾)에 띄움, 껍데기 쪽 설정 적용(AppMenuHost)
+│       │   ├── MacLoadSource.swift    # CPU 틱, 메모리, 메모리 압박 읽기 (권한 없음)
+│       │   ├── StatusRunner.swift     # 메뉴 막대 버튼: 👾나 달리는 펫(레이어), 두 줄 수치(템플릿 그림)
 │       │   ├── Habitat.swift          # HabitatLoop를 60Hz 타이머·화면 변경 알림에 연결, MacHostSenses
 │       │   ├── PetDragInput.swift     # NSEvent → PetPointerGesture (control 클릭은 보조 누름)
 │       │   ├── MacMenuRenderer.swift  # MenuNode → NSMenu, NSAlert 대화 상자(MacMenuDialogs)
@@ -179,6 +188,7 @@ private/
 │       │   ├── FrameTimer.swift       # 고해상도 대기 타이머 (SetTimer는 31ms로 늘어남)
 │       │   ├── WindowsHostSenses.swift # GetCursorPos·GetLastInputInfo·SetCursorPos, 키 수(RawKeyCounter)·마이크(DeskPetAudio)
 │       │   ├── ClaudeUsagePoller.swift # %APPDATA%\DeskPet\claude-usage.json을 30초마다 읽음 (자격 증명·네트워크 없음)
+│       │   ├── WindowsLoadSource.swift # GetSystemTimes, GlobalMemoryStatusEx
 │       │   ├── WindowsAgentHosts.swift # AI 신호 pid → 부모를 따라 창 있는 앱 찾기(toolhelp), 창 아이콘 → 12px 배지, 그 앱 앞으로
 │       │   └── WindowsStorage.swift   # %APPDATA%\DeskPet(설정·도감), %LOCALAPPDATA%\DeskPet\Logs, DESKPET_DATA_DIR
 │       ├── World/
@@ -188,6 +198,7 @@ private/
 │       │   ├── OverlayPointerInput.swift # 오버레이 마우스 메시지 → PetPointerGesture (캡처, 포커스 안 뺏음)
 │       │   └── RawKeyCounter.swift    # Raw Input으로 키 누른 수만 셈 (어떤 키인지 안 봄, 타이핑 반응 켰을 때만)
 │       ├── Menu/
+│       │   ├── TrayRunner.swift       # 트레이 아이콘: 서 있거나 달리는 첫 펫, 설명에 수치, 프레임 아이콘 만들고 지우기
 │       │   ├── TrayMenu.swift         # 트레이 아이콘·펫 메뉴, MenuNode → HMENU, 메뉴가 열린 동안 타이머 틱, 메시지 상자·입력 창 대화
 │       │   ├── TextPrompt.swift       # 이름 짓기 입력 창 (모달, Enter·Esc, 열린 동안에도 펫 틱)
 │       │   └── TrayIcon.swift         # 첫 펫 그림 → 트레이 아이콘
@@ -279,6 +290,12 @@ private/
 * 2단계(설계 문서 6.31, 기획 14절): 켜고 15분 뒤부터 30분 넘게 띄워 하루 3번 혼잣말 `오두막까지 🧱1`, 하루 상한에 닿으면 `오늘 벽돌 끝`(자원마다 한 번). 통화 중, 레이드 중, 빠른 타이핑 10초 안, 메뉴 **마을 수다** 끔이면 둘 다 없음. 모자 담당(`GearPerk.villageRole`: 왕관 대장, 사탕 핀 🧱, 도토리 🪨, 리본 🌼, 나뭇잎 🎀, 꽃 화관 🪵)이 혼잣말, 오늘 몫 끝, 누르기 안내의 첫 줄과 얻는 법을 맡는다. 완성 때 대장이 알리고 곁의 펫은 `♪`, 한가한 펫은 마을로 와 깡충 3번. 잠들 때 주 모니터 바닥 펫은 오두막 3, 천막 1(안에서, 지붕 위 Zzz), 나머지는 모닥불 곁으로(`PetContext.places`). 지친 펫은 꽃밭 300pt 안이면 꽃밭에서 쉰다.
 * 3a단계(설계 문서 6.32, 기획 15절): 벽돌은 출처마다 갈래(`VillageBranch`)를 붙여 장부 `brickKinds`에 실제로 더한 만큼 센다. AI 작업 끝남(`FinishedWorkSource`)은 서고, 대체 벽돌(`StandInBrickSource`)은 대장간. 건물 순서는 단계별 후보(`VillagePlan.stages`)이고, 4단계(🪵50 🧱60)는 갈래 누적이 많은 쪽(같으면 서고, 둘 다 0이면 끝낸 일 기록이 있을 때 서고)을 짓고 그 뒤 바뀌지 않는다. 그림은 surt 시트 빨간 지붕 집 두 채를 `dots_from_png.swift --half`로 절반 크기(72pt 폭)로 옮긴 것. 일터가 있으면 사용 중 30분마다 한가한 펫 하나(🧱 담당 모자 우선)가 일터 앞에서 10초 일한다(`WorkshopBehavior`: 대장간은 공격 칸과 불티, 서고는 대기 칸과 책). 도감 물건 줄 끝에 `(맡김 3)`.
 * 5, 6단계(마을 덧그림, 성, 성 쪽 레이드)와 성 뒤 장식은 아직 없다(3b, 3c).
+
+### 컴퓨터 상태 참고 (메뉴 막대 달리기, 수치)
+* 설계 문서 6.33, 기획 `Controller/LOAD_RUNNER_PLAN.md`. 1단계만 있고, 펫이 부하에 반응하는 2단계(걷기 배율, 🥵)는 아직 없다.
+* 맥 메뉴 막대의 펫은 레이어로 그린다. `button.image`를 초당 15번 바꾸면 앱 CPU가 8% 든다(실측). 수치는 숫자가 바뀔 때만 그림을 바꾼다.
+* 저장하지 않고 켜 보기: `open DeskPet.app --args -runsInMenuBar '<true/>' -showsLoadNumbers '<true/>'`. 이렇게 켜면 메뉴로는 끌 수 없다.
+* 윈도우 연기 시험은 `--scene`일 때 둘을 켜고 보고서 `load`에 수치, 아이콘을 바꾼 횟수와 시간을 남긴다.
 
 ### 업데이트 확인 참고
 * 실행할 때 한 번(메뉴 **Check for Updates at Launch**, 기본 켜짐)과 메뉴 **Check for Updates…**로 GitHub 최신 릴리스를 익명으로 물음(로그 `🆕`). 새 판이면 두 경우 모두 "새 버전 1.4 출시" 창과 내려받기(릴리스 페이지)·나중에. 최신이거나 연결이 안 되면 실행 시에는 조용하고, 메뉴로 물었을 때만 "최신 버전입니다!"(DeskPet 1.3)나 "업데이트 확인 실패". 자세한 것은 설계 문서 6.27.

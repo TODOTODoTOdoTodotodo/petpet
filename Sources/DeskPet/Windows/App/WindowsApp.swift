@@ -70,6 +70,9 @@ final class WindowsApp {
     /// 앞으로 불러온 횟수와 성공 횟수 (연기 시험 보고서용)
     private var broughtForward = (asked: 0, succeeded: 0)
     private let tray: TrayMenu
+    /// CPU 부하만큼 달리는 트레이 펫과 CPU, 메모리 수치
+    private let load = LoadMonitor(source: WindowsLoadSource(), framesPerSecond: 10)
+    private let trayRunner: TrayRunner
     private let pointerInput: OverlayPointerInput
     private var driver: SmokeDriver?
     private var probe: SceneProbe?
@@ -97,6 +100,7 @@ final class WindowsApp {
         senses = WindowsHostSenses(keys: keys)
         loop = HabitatLoop(roster: roster, desktop: desktop, senses: senses, stage: stage)
         tray = TrayMenu(window: window)
+        trayRunner = TrayRunner(tray: tray)
         pointerInput = OverlayPointerInput(gesture: loop.gesture)
     }
 
@@ -157,7 +161,11 @@ final class WindowsApp {
 
         loop.refreshDisplays()
         lineup = PetLineup(library: library, roster: roster, settings: settings) { [unowned self] in self.loop.world }
-        lineup.onChange = { [weak self] in self?.collection.syncPets() }
+        lineup.onChange = { [weak self] in
+            guard let self else { return }
+            self.collection.syncPets()
+            self.trayRunner.stand(as: self.roster.residents.first?.appearance)
+        }
         lineup.petMenuItems = { [weak self] pet in self?.collection.menuNodes(for: pet) ?? [] }
         lineup.petLabel = { [weak self] pet in self?.collection.label(for: pet) ?? pet.id }
         lineup.confirmRemoval = { [weak self] pet in self?.collection.confirmRemoval(of: pet) ?? true }
@@ -169,6 +177,7 @@ final class WindowsApp {
                           lineup: { [unowned self] in self.lineup.statusMenuNodes() },
                           collection: { [unowned self] in self.collection.menuNode() },
                           village: { [unowned self] in self.village.menuNode() },
+                          load: load,
                           handlers: [lineup, collection, village, updates])
         appMenu.applySettingsToPets()
         // 펫을 우클릭한 자리에 그 펫의 메뉴 (고른 항목은 트레이 메뉴처럼 WM_COMMAND로)
@@ -183,9 +192,21 @@ final class WindowsApp {
         usage.onChange = { [weak self] snapshot in self?.applyUsage(snapshot) }
 
         // 트레이 아이콘은 첫 펫이 서 있는 그림
-        let look = roster.pets.first?.appearance as? WinSkin
-        tray.icon = look?.sprite(for: .idle, facing: .east, elapsed: 0).flatMap { TrayIcon.make(from: $0.texture.image, mirrored: $0.mirrored) }
-        log(tray.show(tip: "DeskPet") ? "🔔 tray icon shown" + (tray.icon == nil ? " (default icon)" : " (\(look?.name ?? "pet"))") : "⚠️ tray icon failed")
+        let look = roster.residents.first?.appearance
+        trayRunner.stand(as: look)
+        trayRunner.language = { [unowned self] in self.settings.menuLanguage }
+        load.look = { [unowned self] in self.roster.residents.first?.appearance }
+        load.idleSeconds = { [unowned self] in self.senses.secondsSinceUserInput() }
+        load.reducesMotion = { Self.reducesMotion }
+        load.display = trayRunner
+        if options.stagesScene {
+            // 연기 시험: 설정은 저장하지 않고 달리기와 수치만 켬
+            // CI 윈도우는 애니메이션 효과가 꺼져 있을 수 있음
+            load.reducesMotion = { false }
+            load.runs = true
+            load.showsNumbers = true
+        }
+        log(tray.show() ? "🔔 tray icon shown" + (tray.icon == nil ? " (default icon)" : " (\(look?.name ?? "pet"))") : "⚠️ tray icon failed")
         if options.smokeSeconds != nil, options.drivesInput {
             driver = SmokeDriver(roster: roster) { [unowned self] in self.loop.world }
             log("🧪 smoke driver on")
@@ -235,7 +256,7 @@ final class WindowsApp {
             if let notice = tray.openNotice(for: wParam) { appMenu.perform(notice) }
         case taskbarCreated:
             // 탐색기가 다시 시작되면 트레이 아이콘을 다시 올림
-            tray.show(tip: "DeskPet")
+            tray.show()
         case UINT(WM_DESTROY):
             quit()
         default:
@@ -249,6 +270,7 @@ final class WindowsApp {
         guard !isQuitting else { return }
         let now = ProcessInfo.processInfo.systemUptime
         loop.tick(now: now)
+        load.tick(now: now)
         usage.poll(now: now)
         if lastInboxCheck.map({ now - $0 >= Self.inboxInterval }) ?? true {
             lastInboxCheck = now
@@ -266,6 +288,13 @@ final class WindowsApp {
         updates.poll()
     }
 
+    /// 윈도우 설정의 애니메이션 효과를 껐는지
+    private static var reducesMotion: Bool {
+        var animates: WindowsBool = true
+        guard SystemParametersInfoW(UINT(SPI_GETCLIENTAREAANIMATION), 0, &animates, 0) else { return false }
+        return !animates.boolValue
+    }
+
     /// Claude 사용량을 펫 기력과 메뉴 요약에 반영 (맥과 같은 셈)
     private func applyUsage(_ snapshot: ClaudeUsage?) {
         let now = Date()
@@ -278,6 +307,7 @@ final class WindowsApp {
         isQuitting = true
         keys.listen(false)
         tray.remove()
+        trayRunner.close()
         stage.close()
         WindowsLogger.shared.log("👋 quit")
         PostQuitMessage(0)
@@ -307,6 +337,8 @@ final class WindowsApp {
             "tray": tray.isShown,
             "trayPetIcon": tray.icon != nil,
             "ticks": ticks,
+            "load": ["cpu": load.numbers?.cpu ?? -1, "memory": load.numbers?.memory ?? -1, "tip": tray.tip,
+                     "swaps": trayRunner.swaps, "swapMilliseconds": trayRunner.swapSeconds * 1000],
             "senses": ["keyPresses": keys.total, "listening": keys.isListening, "microphoneChecks": senses.microphoneChecks,
                        "microphone": Int(senses.lastMicrophone.inUse), "captureDevices": Int(senses.lastMicrophone.devices)],
             "usage": ["summary": usageText ?? "", "vigor": roster.vigor.rawValue],
@@ -326,6 +358,8 @@ final class WindowsApp {
 
 extension WindowsApp: AppMenuHost {
     var usageSummary: String? { usageText }
+
+    var livesInTray: Bool { true }
 
     /// 일정 말풍선은 윈도우 캘린더 출처를 정한 뒤 (보류)
     var calendarAccessDenied: Bool { false }

@@ -28,6 +28,7 @@ enum MenuText: CaseIterable {
     case rightClickHint
     case chase, chaseActiveWindow, chasePointer, chaseNothing
     case skillJumps, followDisplay, quietDuringCalls, tireWithUsage, agentSignals, dockVisits, reactToTyping, pointerPranks, breakReminders
+    case computerStatus, runInMenuBar, runInTray, showLoadNumbers, memory, pressureWarning, pressureCritical
     case petSize, opacity
     case scheduleBubbles, hideScheduleTitles, tossNotices, allowCalendarAccess
     case raid, summonMonster, monsterClicks, monsterOnSchedules
@@ -112,6 +113,13 @@ enum MenuText: CaseIterable {
         case .reactToTyping: ("React To Typing", "타이핑 반응")
         case .pointerPranks: ("Pointer Pranks", "포인터 장난")
         case .breakReminders: ("Break Reminders", "휴식 알림")
+        case .computerStatus: ("Computer Status", "컴퓨터 상태")
+        case .runInMenuBar: ("Run In Menu Bar", "메뉴 막대에서 달리기")
+        case .runInTray: ("Run In Tray", "트레이에서 달리기")
+        case .showLoadNumbers: ("Show CPU And Memory", "CPU와 메모리 수치 보기")
+        case .memory: ("Memory", "메모리")
+        case .pressureWarning: ("pressure high", "압박 주의")
+        case .pressureCritical: ("pressure critical", "압박 위험")
         case .petSize: ("Pet Size", "펫 크기")
         case .opacity: ("Opacity", "불투명도")
         case .scheduleBubbles: ("Schedule Bubbles", "일정 말풍선")

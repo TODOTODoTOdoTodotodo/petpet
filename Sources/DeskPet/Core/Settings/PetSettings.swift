@@ -149,6 +149,18 @@ final class PetSettings {
         set { store.set(flag: newValue, forKey: "workRhythmEnabled") }
     }
 
+    /// 메뉴 막대나 트레이에서 펫이 CPU 부하만큼 빨리 달림 (기본 꺼짐)
+    var runsInMenuBar: Bool {
+        get { store.flag(forKey: "runsInMenuBar") ?? false }
+        set { store.set(flag: newValue, forKey: "runsInMenuBar") }
+    }
+
+    /// CPU와 메모리 수치 보기 (기본 꺼짐)
+    var showsLoadNumbers: Bool {
+        get { store.flag(forKey: "showsLoadNumbers") ?? false }
+        set { store.set(flag: newValue, forKey: "showsLoadNumbers") }
+    }
+
     /// 일정 제목 숨김 (화면 공유 대비)
     var hidesScheduleTitles: Bool {
         get { store.flag(forKey: "hidesScheduleTitles") ?? false }
