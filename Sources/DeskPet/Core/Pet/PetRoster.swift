@@ -265,7 +265,6 @@ final class PetRoster: NoticeBoard {
     @discardableResult
     func fetch(itemAt point: CGPoint, in world: World) -> Bool {
         if raid.click(at: point) { return true }
-        if village.press(at: point) { return true }
         if let notice = notices.reopen(at: point) {
             announce(notice)
             return true
@@ -276,7 +275,6 @@ final class PetRoster: NoticeBoard {
     /// 그 점에 누를 수 있는 물건(떨어진 물건, 구긴 알림)이 있는지
     func hasItem(at point: CGPoint) -> Bool {
         finding.item(at: point) != nil || notices.crumple(at: point) != nil || raid.catchesClick(at: point)
-            || village.contains(point)
     }
 
     /// 화면 좌표의 점 위에 있는 가장 앞쪽 펫

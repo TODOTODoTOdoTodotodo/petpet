@@ -3,18 +3,9 @@ import Foundation
 /// This object is responsible for the short noun-style lines pets say about the village and the village menu lines,
 /// in Korean and English.
 enum VillageText {
-    static func howTo(_ resource: VillageResource, _ korean: String, _ english: String, in language: MenuLanguage) -> String {
-        "\(resource.icon) = \(language == .korean ? korean : english)"
-    }
-
     static func next(_ building: VillageBuilding?, in language: MenuLanguage) -> String {
         guard let building else { return language == .korean ? "마을 완성" : "Village done" }
         return language == .korean ? "다음: \(building.koreanName)" : "Next: \(building.englishName)"
-    }
-
-    /// 모자란 양 (`🪵2 🧱3`)
-    static func shortfall(_ items: [(resource: VillageResource, amount: Int)]) -> String {
-        items.map { "\($0.resource.icon)\($0.amount)" }.joined(separator: " ")
     }
 
     static func gained(_ resource: VillageResource, _ amount: Int) -> String {
@@ -38,10 +29,6 @@ enum VillageText {
     /// 완성을 함께 기뻐함
     static let cheer = "♪"
 
-    static func tomorrow(in language: MenuLanguage) -> String {
-        language == .korean ? "내일 또" : "More tomorrow"
-    }
-
     // MARK: - Menu
 
     static func menuTitle(in language: MenuLanguage) -> String {
@@ -58,12 +45,13 @@ enum VillageText {
         return "\(next(building, in: language)) (\(parts.joined(separator: " ")))"
     }
 
-    /// `🧱 벽돌 오늘 3/20, 모은 12`
-    static func resourceLine(_ resource: VillageResource, ledger: VillageLedger, day: String, in language: MenuLanguage) -> String {
+    /// `🧱 벽돌 (끝낸 일) 오늘 3/20, 모은 12`. how: 얻는 법
+    static func resourceLine(_ resource: VillageResource, how: String?, ledger: VillageLedger, day: String, in language: MenuLanguage) -> String {
         let today = ledger.earned(resource, on: day)
+        let name = resource.name(in: language) + (how.map { " (\($0))" } ?? "")
         return language == .korean
-            ? "\(resource.icon) \(resource.name(in: language)) 오늘 \(today)/\(resource.dailyCap), 모은 \(ledger.total(resource))"
-            : "\(resource.icon) \(resource.name(in: language)) today \(today)/\(resource.dailyCap), total \(ledger.total(resource))"
+            ? "\(resource.icon) \(name) 오늘 \(today)/\(resource.dailyCap), 모은 \(ledger.total(resource))"
+            : "\(resource.icon) \(name) today \(today)/\(resource.dailyCap), total \(ledger.total(resource))"
     }
 
     static func depositMenu(in language: MenuLanguage) -> String {

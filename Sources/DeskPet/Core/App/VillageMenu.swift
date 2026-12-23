@@ -25,8 +25,8 @@ final class VillageStore {
     }
 }
 
-/// This object is responsible for the Village submenu as data (the next building and progress, what each resource
-/// earned today, handing over spare finds, hiding the village, moving it to the right corner and the pets' village chatter) and for carrying out
+/// This object is responsible for the Village submenu as data (the next building and progress, how each resource is
+/// earned and what it earned today, handing over spare finds, hiding the village, moving it to the right corner and the pets' village chatter) and for carrying out
 /// those choices: saving the setting, applying it to the village, and recording a handed-over find as decor.
 final class VillageMenu: MenuCommandHandler {
     private let guide: VillageGuide
@@ -61,7 +61,8 @@ final class VillageMenu: MenuCommandHandler {
             .separator,
         ]
         nodes += VillageResource.allCases.map { resource in
-            .info(VillageText.resourceLine(resource, ledger: ledger, day: day, in: language))
+            .info(VillageText.resourceLine(resource, how: guide.howToEarn(resource, in: language), ledger: ledger, day: day,
+                                           in: language))
         }
         nodes += [
             .separator,

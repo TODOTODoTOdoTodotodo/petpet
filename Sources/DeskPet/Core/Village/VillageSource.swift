@@ -22,7 +22,7 @@ protocol VillageSource: AnyObject {
     func step(dt: TimeInterval, idleSeconds: TimeInterval, quiet: Bool, ledger: VillageLedger, now: Date) -> Int
     /// 사건 하나로 생긴 양
     func hear(_ event: VillageEvent, ledger: VillageLedger, now: Date) -> Int
-    /// 얻는 법 문구 (`🧱 = 끝낸 일`)
+    /// 얻는 법 (`끝낸 일`)
     func hint(in language: MenuLanguage, ledger: VillageLedger, now: Date) -> String
 }
 
@@ -52,7 +52,7 @@ final class TogetherSource: VillageSource {
     }
 
     func hint(in language: MenuLanguage, ledger: VillageLedger, now: Date) -> String {
-        VillageText.howTo(.wood, "함께한 시간", "time together", in: language)
+        language == .korean ? "함께한 시간" : "time together"
     }
 }
 
@@ -74,9 +74,8 @@ final class FinishedWorkSource: VillageSource {
     }
 
     func hint(in language: MenuLanguage, ledger: VillageLedger, now: Date) -> String {
-        ledger.usesStandInBricks(at: now)
-            ? VillageText.howTo(.brick, "함께한 시간", "time together", in: language)
-            : VillageText.howTo(.brick, "끝낸 일", "finished work", in: language)
+        if ledger.usesStandInBricks(at: now) { return language == .korean ? "함께한 시간" : "time together" }
+        return language == .korean ? "끝낸 일" : "finished work"
     }
 }
 
@@ -102,7 +101,7 @@ final class StandInBrickSource: VillageSource {
     }
 
     func hint(in language: MenuLanguage, ledger: VillageLedger, now: Date) -> String {
-        VillageText.howTo(.brick, "함께한 시간", "time together", in: language)
+        language == .korean ? "함께한 시간" : "time together"
     }
 }
 
@@ -116,7 +115,7 @@ final class RaidSource: VillageSource {
     }
 
     func hint(in language: MenuLanguage, ledger: VillageLedger, now: Date) -> String {
-        VillageText.howTo(.stone, "레이드 승리", "raid wins", in: language)
+        language == .korean ? "레이드 승리" : "raid wins"
     }
 }
 
@@ -130,7 +129,7 @@ final class SpareFindSource: VillageSource {
     }
 
     func hint(in language: MenuLanguage, ledger: VillageLedger, now: Date) -> String {
-        VillageText.howTo(.decor, "남는 물건 맡기기", "spare finds", in: language)
+        language == .korean ? "남는 물건 맡기기" : "spare finds"
     }
 }
 
@@ -163,6 +162,6 @@ final class RestSource: VillageSource {
     }
 
     func hint(in language: MenuLanguage, ledger: VillageLedger, now: Date) -> String {
-        VillageText.howTo(.flower, "쉬는 시간", "breaks", in: language)
+        language == .korean ? "쉬는 시간" : "breaks"
     }
 }

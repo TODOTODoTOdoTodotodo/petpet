@@ -2,7 +2,7 @@ import Foundation
 
 /// This object is responsible for checking the village (stage 1): the ledger only grows and respects daily caps,
 /// buildings follow cumulative needs, pets mention the right short resource, each source earns as designed,
-/// a pet carries each gain to the corner of the main display, pressing the village makes pets explain it,
+/// a pet carries each gain to the corner of the main display, the menu tells how each resource is earned,
 /// hiding and calls keep the pets out of it while resources still count, and the menu hands over spare finds.
 /// Stage 2: unprompted lines and "done today" with their limits and quiet times, hat roles, the build dance,
 /// beds in the hut, tent and by the campfire, and resting by the garden.
@@ -34,7 +34,8 @@ enum VillageChecks {
         check.expect(book.add(.wood, 1, on: "d2") == 1 && book.total(.wood) == 17 && book.earned(.wood, on: "d2") == 1,
                      "날이 바뀌면 다시 셈, 누적은 그대로")
         check.expect(book.buildReady().map(\.id) == ["tent"] && book.total(.wood) == 17, "누적이 넘으면 지어지고 자원은 줄지 않음")
-        check.expect(VillageText.shortfall(book.shortfall(for: book.nextBuilding!)) == "🧱8", "오두막까지 모자란 양", VillageText.shortfall(book.shortfall(for: book.nextBuilding!)))
+        let missing = book.shortfall(for: book.nextBuilding!)
+        check.expect(missing.map(\.resource) == [.brick] && missing.first?.amount == 8, "오두막까지 모자란 양", "\(missing)")
 
         let tie = VillageLedger(startedAt: start)
         tie.add(.wood, 16, on: "d1")
@@ -43,7 +44,7 @@ enum VillageChecks {
         tie.add(.decor, 5, on: "d1")
         tie.buildReady()
         check.expect(tie.nextBuilding?.id == "garden", "목재와 벽돌로 천막, 오두막까지", "\(tie.built)")
-        check.expect(tie.resourceToMention(on: "d1") == nil, "모자란 자원이 오늘 모두 찼으면 말할 것 없음 (내일 또)")
+        check.expect(tie.resourceToMention(on: "d1") == nil, "모자란 자원이 오늘 모두 찼으면 말할 것 없음")
         check.expect(tie.resourceToMention(on: "d2") == .flower, "가장 조금 모자란 것, 꽃 4 < 목재 8",
                      "\(String(describing: tie.resourceToMention(on: "d2")))")
         tie.add(.wood, 4, on: "d2")
@@ -117,8 +118,8 @@ enum VillageChecks {
         check.expect(standIn == 0, "끝낸 일이 있었으면 대체 벽돌 없음")
         for _ in 0..<60 { standIn += stand.step(dt: 60, idleSeconds: 0, quiet: false, ledger: book, now: start.addingTimeInterval(9 * day)) }
         check.expect(standIn == 1, "일주일 넘게 없으면 사용 1시간에 벽돌 1", "\(standIn)")
-        check.expect(work.hint(in: .korean, ledger: book, now: start.addingTimeInterval(9 * day)) == "🧱 = 함께한 시간"
-                     && work.hint(in: .korean, ledger: book, now: start) == "🧱 = 끝낸 일", "대체 벽돌 동안은 얻는 법도 바뀜")
+        check.expect(work.hint(in: .korean, ledger: book, now: start.addingTimeInterval(9 * day)) == "함께한 시간"
+                     && work.hint(in: .korean, ledger: book, now: start) == "끝낸 일", "대체 벽돌 동안은 얻는 법도 바뀜")
 
         let rest = RestSource()
         _ = rest.step(dt: 1, idleSeconds: 400, quiet: false, ledger: book, now: start)
@@ -197,23 +198,6 @@ enum VillageChecks {
                          "\(busy.behavior.name) \(String(describing: roster.village.load(of: busy))) \(pets[1].behavior.name) \(busy.position.x) \(pets[1].position.x)")
         }
         do {
-            let (roster, world, pets, _) = setup(xs: [200, 400, 600, 1200])
-            run(roster, world, seconds: Sim.dt)
-            let area = roster.village.area ?? .zero
-            let point = CGPoint(x: area.midX, y: area.minY + 4)
-            check.expect(roster.hasItem(at: point) && roster.fetch(itemAt: point, in: world), "마을을 누를 수 있음")
-            run(roster, world, seconds: Sim.dt * 2)
-            let first = pets[0].speech?.text
-            run(roster, world, seconds: VillageGuide.lineTime)
-            let second = pets[1].speech?.text
-            run(roster, world, seconds: VillageGuide.lineTime)
-            let third = pets[2].speech?.text
-            check.expect(first == "다음: 천막" && second == "🪵4" && third == "🪵 = 함께한 시간",
-                         "가까운 펫 셋이 차례로 다음 건물, 모자란 양, 얻는 법", "\(first ?? "-") / \(second ?? "-") / \(third ?? "-")")
-            check.expect(pets[3].speech == nil, "먼 펫은 끼지 않음")
-            check.expect(!roster.hasItem(at: CGPoint(x: area.maxX + 200, y: area.minY + 4)), "마을 밖은 지금처럼 지나감")
-        }
-        do {
             let (roster, world, pets, _) = setup(xs: [200])
             roster.village.ledger.add(.wood, 4, on: Treasury.day(of: start))
             roster.village.record(.stretchSuggested)
@@ -269,6 +253,7 @@ enum VillageChecks {
         menu.apply()
         let node = menu.menuNode()
         check.expect(node.title == "🏘️ 마을" && node.find("다음: 천막 (🪵0/4)") != nil, "다음 건물과 누적", node.title)
+        check.expect(node.find("🧱 벽돌 (끝낸 일) 오늘 0/20, 모은 0") != nil, "자원마다 얻는 법과 모은 양")
         let line = VillageText.depositLine(acorn, spare: 2, in: .korean)
         check.expect(node.find(line) != nil, "남는 물건 맡기기 항목", line)
         check.expect(menu.perform(.village(.deposit(itemID: acorn.id))) && archive.data != nil, "맡기면 저장")
@@ -292,9 +277,8 @@ enum VillageChecks {
         for language in MenuLanguage.allCases {
             lines.append(VillageText.next(book.nextBuilding, in: language))
             lines.append(VillageText.next(nil, in: language))
-            lines.append(VillageText.tomorrow(in: language))
             lines.append(VillageText.progress(book.nextBuilding, ledger: book, in: language))
-            lines += VillageResource.allCases.map { VillageText.resourceLine($0, ledger: book, day: "d1", in: language) }
+            lines += VillageResource.allCases.map { VillageText.resourceLine($0, how: "-", ledger: book, day: "d1", in: language) }
             lines += VillagePlan.buildings.map { VillageText.built($0, in: language) }
             lines += [VillageText.depositMenu(in: language), VillageText.hide(in: language), VillageText.rightCorner(in: language),
                       VillageText.chatter(in: language)]
@@ -404,19 +388,6 @@ enum VillageChecks {
             tick(roster, world, Sim.dt)
             tick(roster, world, VillageGuide.lineTime + 1)
             check.expect(pets[0].speech?.text != "오늘 돌 끝", "마을 수다를 끄면 오늘 몫 끝 없음")
-        }
-        do {
-            let (roster, world, pets, _) = setup(xs: [200, 400, 600])
-            pets[2].hat = hat("crown")
-            pets[1].hat = hat("flower_crown")
-            run(roster, world, seconds: Sim.dt)
-            let area = roster.village.area ?? .zero
-            _ = roster.fetch(itemAt: CGPoint(x: area.midX, y: area.minY + 4), in: world)
-            run(roster, world, seconds: Sim.dt * 2)
-            let first = pets[2].speech?.text
-            run(roster, world, seconds: VillageGuide.lineTime * 2)
-            check.expect(first == "다음: 천막" && pets[1].speech?.text == "🪵 = 함께한 시간",
-                         "마을을 누르면 첫 줄은 대장(왕관), 얻는 법은 그 자원 담당", "\(first ?? "-") / \(pets[1].speech?.text ?? "-")")
         }
     }
 

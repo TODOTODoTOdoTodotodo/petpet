@@ -110,6 +110,17 @@ enum HabitatChecks {
         senses.cursor = CGPoint(x: 1500, y: 900)
         loop.tick(now: Sim.dt * 3)
         check.expect(stage.wantsMouse == false, "빈 곳이면 관통")
+        let village = roster.village.area ?? .zero
+        senses.cursor = CGPoint(x: village.midX, y: village.minY + 4)
+        loop.tick(now: Sim.dt * 3.5)
+        check.expect(!village.isEmpty && stage.wantsMouse == false && !roster.fetch(itemAt: senses.cursor, in: loop.world),
+                     "마을 위도 관통, 클릭은 뒤의 창으로")
+        pet.position.x = village.midX
+        loop.tick(now: Sim.dt * 3.8)
+        senses.cursor = CGPoint(x: pet.grabRect.midX, y: pet.grabRect.midY)
+        loop.tick(now: Sim.dt * 3.9)
+        check.expect(stage.wantsMouse == true, "마을 앞에 선 펫은 그대로 누를 수 있음")
+        senses.cursor = CGPoint(x: 1500, y: 900)
         senses.keys = 5
         loop.tick(now: Sim.dt * 4)
         check.expect(senses.keys == 0, "키 누른 수를 틱마다 가져감")

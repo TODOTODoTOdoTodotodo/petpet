@@ -3,8 +3,8 @@ import Foundation
 /// This object is responsible for the village on the desktop: collecting what every source earns into the ledger,
 /// building what the totals allow (nearby pets cheer), having a pet carry each gain on its head to the village
 /// (the pet that did the work once it is free and done talking, otherwise the nearest free pet on the main display's floor),
-/// answering a click on the village with up to three pets telling the next building, what is short and how to earn it,
 /// and saying what to draw: the buildings in a corner of the main display and the resources pets are carrying.
+/// The village is only a picture: it never takes the mouse, so clicks reach whatever is under it.
 /// Stage 2 adds the pets' own talk (a few unprompted lines a day and "done today" once per resource, never during calls,
 /// raids or fast typing), hat roles that pick who says what, a dance when something is built, and beds: pets going
 /// to sleep walk to the hut, the tent or the campfire, and tired pets rest by the garden.
@@ -73,7 +73,6 @@ final class VillageGuide: RestPlaces {
     private var deliveries: [Delivery] = []
     private var carries: [String: VillageResource] = [:]
     private var lines: [(petID: String, text: String, at: TimeInterval)] = []
-    private var pressed = false
     private var lastChatter: TimeInterval?
     private var sinceChatterCheck: TimeInterval = 0
     private var lastFastTyping = -TimeInterval.infinity
@@ -108,15 +107,9 @@ final class VillageGuide: RestPlaces {
         inbox.append((event, worker?.id))
     }
 
-    /// 마을을 누름. 마을 위였으면 true
-    func press(at point: CGPoint) -> Bool {
-        guard contains(point) else { return false }
-        pressed = true
-        return true
-    }
-
-    func contains(_ point: CGPoint) -> Bool {
-        area?.insetBy(dx: -4, dy: -4).contains(point) ?? false
+    /// 그 자원을 얻는 법 (메뉴에 보임)
+    func howToEarn(_ resource: VillageResource, in language: MenuLanguage) -> String? {
+        sources.first { $0.resource == resource }?.hint(in: language, ledger: ledger, now: now())
     }
 
     // MARK: - Tick
@@ -167,10 +160,6 @@ final class VillageGuide: RestPlaces {
         }
         if changed { onChange?() }
         deliver(pets: pets)
-        if pressed {
-            pressed = false
-            guide(pets: pets)
-        }
         speak(pets: pets)
         sayDone(pets: pets, calm: calm)
         chatter(dt: dt, pets: pets, calm: calm)
@@ -277,40 +266,6 @@ final class VillageGuide: RestPlaces {
     }
 
     // MARK: - Talking
-
-    /// 마을을 눌렀을 때: 가까운 펫 최대 3마리가 마을 쪽으로 걸어가며 차례로 한 줄씩
-    private func guide(pets: [Pet]) {
-        guard let area else { return }
-        onEvent?("🏘️ village pressed")
-        let speakers = pets.filter { $0.role == .resident && onFloor($0) && !$0.isDragged && !$0.isShowingNotice }
-            .sorted { abs($0.position.x - area.midX) < abs($1.position.x - area.midX) }
-            .prefix(3)
-        guard !speakers.isEmpty else { return }
-        let texts = guideLines()
-        // 첫 줄은 대장, 얻는 법은 그 자원을 맡은 펫이 가까운 셋 안에 있으면 그 펫
-        let roles: [VillageRole?] = [.announcer, nil, ledger.resourceToMention(on: day).map { .resource($0) }]
-        let group = Array(speakers)
-        lines = texts.enumerated().map { index, text in
-            let role = index < roles.count ? roles[index] : nil
-            let pet = speaker(for: role, among: group) ?? group[index % group.count]
-            return (pet.id, text, clock + Double(index) * Self.lineTime)
-        }
-        for (index, pet) in speakers.enumerated() where isFree(pet) {
-            walk(pet, toward: area.midX + CGFloat(index - 1) * 30, name: Self.visitName)
-        }
-    }
-
-    /// 다음 건물, 모자란 양, 말할 자원의 얻는 법 (오늘 더 얻을 것이 없으면 내일 또)
-    func guideLines() -> [String] {
-        let language = language()
-        let next = ledger.nextBuilding
-        guard let next else { return [VillageText.next(nil, in: language)] }
-        let now = now()
-        let mention = ledger.resourceToMention(on: day)
-        let how = mention.flatMap { resource in sources.first { $0.resource == resource } }
-            .map { $0.hint(in: language, ledger: ledger, now: now) } ?? VillageText.tomorrow(in: language)
-        return [VillageText.next(next, in: language), VillageText.shortfall(ledger.shortfall(for: next)), how]
-    }
 
     private func speak(pets: [Pet]) {
         let due = lines.filter { $0.at <= clock }
