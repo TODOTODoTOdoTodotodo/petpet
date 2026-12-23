@@ -35,11 +35,12 @@ enum MenuText: CaseIterable {
     case openDebugLog, quit
     case checkForUpdates, updateCheck, download, later, upToDate, updateFailed, updateFailedMessage, ok
     case usageNone, usageReset
-    case pets, addPet, addAnotherPet, removePet, allPetsAs, removeThisPet
+    case pets, addPet, addAnotherPet, restOne, allPetsAs, restThisPet
+    case petRecords, recallTitle, recall, release, releaseMessage, releaseConfirm
     case collection, unknownItem, resetCollection, resetTitle, resetMessage, resetConfirm, cancel
     case hat, hatNone, hats, newMark
     case throwAccuracy
-    case hold, holdNone, rename, renameTitle, renameMessage, save, removeMessage, removeConfirm
+    case hold, holdNone, rename, renameTitle, renameMessage, save
 
     func text(in language: MenuLanguage) -> String {
         let pair = words
@@ -60,6 +61,35 @@ enum MenuText: CaseIterable {
         return "\(name) · \(look) · ❤️ Lv.\(level) (\(progress))"
     }
 
+    /// 쉬는 펫 한 줄: 이름(있으면), 캐릭터, 레벨
+    static func restingLabel(_ pet: RestingPet, in language: MenuLanguage) -> String {
+        let look = pet.look ?? (language == .korean ? "펫" : "Pet")
+        return ([pet.name, look].compactMap { $0 } + ["❤️ Lv.\(pet.level)"]).joined(separator: ", ")
+    }
+
+    static func petsHere(_ count: Int, in language: MenuLanguage) -> String {
+        language == .korean ? "함께 있는 펫 \(count)" : "Here: \(count)"
+    }
+
+    static func petsResting(_ count: Int, in language: MenuLanguage) -> String {
+        language == .korean ? "쉬는 펫 \(count)" : "Resting: \(count)"
+    }
+
+    static func restedOn(_ day: String, in language: MenuLanguage) -> String {
+        language == .korean ? "쉬러 간 날 \(day)" : "Resting since \(day)"
+    }
+
+    /// 다시 부를 자리가 없을 때
+    static func petsFull(_ limit: Int, in language: MenuLanguage) -> String {
+        language == .korean ? "펫 \(limit)마리가 다 참" : "All \(limit) places taken"
+    }
+
+    /// 완전히 보내기 확인 제목
+    static func releaseTitle(_ pet: RestingPet, in language: MenuLanguage) -> String {
+        let label = restingLabel(pet, in: language)
+        return language == .korean ? "완전히 보낼까요? (\(label))" : "Delete this pet for good? (\(label))"
+    }
+
     /// 던지기 정확도 단계 이름
     static func accuracy(_ level: ThrowAccuracy, in language: MenuLanguage) -> String {
         switch (level, language) {
@@ -72,11 +102,6 @@ enum MenuText: CaseIterable {
         case (.sometimes, .english): return "Sometimes Hit"
         case (.wild, .english): return "Wild"
         }
-    }
-
-    /// 펫 빼기 확인 제목
-    static func removeTitle(level: Int, in language: MenuLanguage) -> String {
-        language == .korean ? "Lv.\(level) 펫을 뺄까요?" : "Remove this Lv.\(level) pet?"
     }
 
     /// 새 판 알림 제목
@@ -145,14 +170,21 @@ enum MenuText: CaseIterable {
         case .pets: ("Pets", "펫 목록")
         case .addPet: ("Add Pet", "펫 추가")
         case .addAnotherPet: ("Add Another Pet (+)", "펫 하나 더 (+)")
-        case .removePet: ("Remove Pet (-)", "펫 하나 빼기 (-)")
+        case .restOne: ("Send Pet To Rest (-)", "펫 하나 쉬러 보내기 (-)")
         case .allPetsAs: ("All Pets As", "모든 펫 캐릭터")
-        case .removeThisPet: ("Remove This Pet", "이 펫 빼기")
+        case .restThisPet: ("Send To Rest", "쉬러 보내기")
+        case .petRecords: ("Pet Records", "펫 기록")
+        case .recallTitle: ("Call Back A Resting Pet", "쉬는 펫 다시 부르기")
+        case .recall: ("Call Back", "다시 부르기")
+        case .release: ("Delete For Good…", "완전히 보내기…")
+        case .releaseMessage: ("Its affection, hat and name are erased. This cannot be undone.", "친밀도, 모자, 이름이 사라집니다. 되돌릴 수 없습니다.")
+        case .releaseConfirm: ("Delete", "보내기")
         case .collection: ("Collection", "도감")
         case .unknownItem: ("???", "아직 못 찾음")
         case .resetCollection: ("Reset Collection…", "도감 초기화…")
         case .resetTitle: ("Reset the collection?", "도감을 초기화할까요?")
-        case .resetMessage: ("Every found item and hat is removed. This cannot be undone.", "모은 물건과 모자가 모두 지워집니다. 되돌릴 수 없습니다.")
+        case .resetMessage: ("Every found item and hat is removed. Pets keep their affection and names. This cannot be undone.",
+                             "모은 물건과 모자가 모두 지워집니다. 펫의 친밀도와 이름은 남습니다. 되돌릴 수 없습니다.")
         case .resetConfirm: ("Reset", "초기화")
         case .cancel: ("Cancel", "취소")
         case .throwAccuracy: ("Throw Accuracy", "던지기 정확도")
@@ -166,8 +198,6 @@ enum MenuText: CaseIterable {
         case .renameTitle: ("Name this pet", "펫 이름")
         case .renameMessage: ("Up to 12 characters. Leave empty to clear.", "12자까지. 비우면 이름 지움")
         case .save: ("Save", "저장")
-        case .removeMessage: ("Its affection, hat and name are erased.", "친밀도·모자·이름이 사라집니다.")
-        case .removeConfirm: ("Remove", "빼기")
         }
     }
 }

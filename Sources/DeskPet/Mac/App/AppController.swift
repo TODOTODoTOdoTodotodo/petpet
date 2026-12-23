@@ -105,9 +105,7 @@ final class AppController: NSObject, NSApplicationDelegate {
             self?.collection.syncPets()
             self?.rebuildMenu()
         }
-        lineup.petMenuItems = { [weak self] pet in self?.collection.menuNodes(for: pet) ?? [] }
-        lineup.petLabel = { [weak self] pet in self?.collection.label(for: pet) ?? pet.id }
-        lineup.confirmRemoval = { [weak self] pet in self?.collection.confirmRemoval(of: pet) ?? true }
+        lineup.keepRecords(in: collection)
         updates = UpdateCenter(feed: GitHubReleaseFeed(), dialogs: MacMenuDialogs(),
                                language: { [unowned self] in self.settings.menuLanguage },
                                openPage: { NSWorkspace.shared.open($0) })

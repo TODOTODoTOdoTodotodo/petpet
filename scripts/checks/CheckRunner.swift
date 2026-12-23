@@ -47,6 +47,7 @@ struct CheckRunner {
         LoadChecks.run(check, skinsDirectory: skins)
         HeadTrackerChecks.run(check, skinsDirectory: skins)
         AppMenuChecks.run(check, skinsDirectory: skins)
+        PetRestChecks.run(check, skinsDirectory: skins)
 
         print("\n\(check.total - check.failures)/\(check.total) passed")
         exit(check.failures == 0 ? 0 : 1)

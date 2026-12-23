@@ -19,9 +19,7 @@ enum AppMenuChecks {
         let host = ScriptedMenuHost()
         let lineup = PetLineup(library: library, roster: roster, settings: settings) { world }
         let collection = CollectionMenu(treasury: store.load(), store: store, roster: roster, dialogs: dialogs) { .english }
-        lineup.petMenuItems = { collection.menuNodes(for: $0) }
-        lineup.petLabel = { collection.label(for: $0) }
-        lineup.confirmRemoval = { collection.confirmRemoval(of: $0) }
+        lineup.keepRecords(in: collection)
         let menu = AppMenu(settings: settings, roster: roster, host: host,
                            lineup: { lineup.statusMenuNodes() }, collection: { collection.menuNode() }, handlers: [lineup, collection])
         var rebuilds = 0
@@ -106,9 +104,8 @@ enum AppMenuChecks {
         let first = roster.residents[0]
         menu.perform(.restylePet(petID: first.id, skin: "Bolt"))
         check.expect(first.appearance.name == "Bolt" && settings.petSkins.first == "Bolt", "펫 하나 캐릭터 바꾸기")
-        menu.perform(.removeLast)
-        check.expect(roster.residents.count == 2, "Remove Pet: 마지막 펫 빼기 (Lv.1이면 묻지 않음)")
-        check.expect(dialogs.confirms == 0, "Lv.1 펫은 확인 창 없음")
+        menu.perform(.restLast)
+        check.expect(roster.residents.count == 2 && dialogs.confirms == 0, "Send Pet To Rest: 마지막 펫을 묻지 않고 쉬러 보냄")
 
         // 도감: 도토리 5개 → 도토리 모자를 주운 펫이 씀
         guard let acorn = ItemCatalog.item("acorn"), let keeper = first.keeperID else {
@@ -130,7 +127,7 @@ enum AppMenuChecks {
         menu.perform(.resetCollection)
         check.expect(collection.total == 0, "확인하면 초기화")
 
-        // Lv.6까지 키우면 이름 짓기, 빼기 전 확인
+        // Lv.6까지 키우면 이름 짓기
         let grown = store.load()
         var day = 0
         while grown.level(of: keeper) < Treasury.nameLevel && day < 5000 {
@@ -141,8 +138,6 @@ enum AppMenuChecks {
         dialogs.typed = "  Mochi  "
         _ = grownMenu.perform(.rename(keeperID: keeper))
         check.expect(first.nickname == "Mochi", "이름 짓기 (앞뒤 공백 뺌)", "\(String(describing: first.nickname))")
-        dialogs.answer = false
-        check.expect(!grownMenu.confirmRemoval(of: first), "Lv.2 이상 펫을 빼기 전에 묻고, 취소하면 남김")
     }
 }
 

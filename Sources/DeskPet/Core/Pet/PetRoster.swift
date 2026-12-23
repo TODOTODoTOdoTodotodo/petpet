@@ -81,6 +81,8 @@ final class PetRoster: NoticeBoard {
     private(set) var pendingNotices: [ScheduleNotice] = []
     /// 동시에 나와 있을 수 있는 전령 수
     static let maxMessengers = 4
+    /// 최대 기본 펫 수
+    static let maxResidents = 10
     /// 전령이 쓸 모습 (기본 펫과 다른 스킨을 돌아가며)
     var messengerLook: (() -> PetAppearance?)?
     /// 행동 전환 등 기록할 사건
@@ -102,6 +104,8 @@ final class PetRoster: NoticeBoard {
 
     var residents: [Pet] { pets.filter { $0.role == .resident } }
     var messengers: [Pet] { pets.filter { $0.role == .messenger } }
+    /// 기본 펫을 더 넣을 수 있는지
+    var hasRoom: Bool { residents.count < Self.maxResidents }
 
     /// entrance: 주면 그 등장(메뉴바 밑에서 보는 창 위로 떨어짐)으로 나타남. 없으면 바로 떨어지기 시작
     @discardableResult

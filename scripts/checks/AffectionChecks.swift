@@ -66,8 +66,8 @@ enum AffectionChecks {
         let stageTwo = Data(#"{"version":1,"items":{"acorn":5},"firstFound":{},"hats":["acorn_cap"],"pets":{"q":{"hat":"acorn_cap"}}}"#.utf8)
         let old = Treasury.restore(from: stageTwo)
         check.expect(!old.broken && old.treasury.hat(of: "q")?.id == "acorn_cap" && old.treasury.hearts(of: "q") == 0, "2단계 저장(모자만)도 읽음")
-        back.keepPets([])
-        check.expect(back.hearts(of: "p") == 0 && back.name(of: "p") == nil, "뺀 펫의 친밀도·이름은 지움")
+        back.settle(residents: [:], on: "d")
+        check.expect(back.hearts(of: "p") == 161 && back.name(of: "p") == "나비", "뺀 펫의 친밀도와 이름은 쉬는 펫으로 남음")
     }
 
     private static func roster(seed: UInt64) -> (PetRoster, World, Treasury) {

@@ -36,8 +36,9 @@ final class TreasuryStore {
 }
 
 /// This object is responsible for the collection as the user sees it: the Collection submenu (items with icons
-/// and counts, hats with their progress, reset after confirming), each pet's menu entries (its level, Hat, Hold from Lv.4,
-/// Name from Lv.6, confirming removal from Lv.2), putting found items and newly unlocked hats into the collection
+/// and counts, hats with their progress, reset after confirming), the pets here and the pets resting (calling one back,
+/// or letting it go for good after confirming), each pet's menu entries (its level, Hat, Hold from Lv.4,
+/// Name from Lv.6), putting found items and newly unlocked hats into the collection
 /// (a pet without a hat puts the new one on with 🎩), and keeping pets in step with the saved record.
 /// Menus are data (`MenuNode`); dialogs go through the platform's `MenuDialogs`.
 final class CollectionMenu: MenuCommandHandler {
@@ -77,6 +78,7 @@ final class CollectionMenu: MenuCommandHandler {
         let fresh = !treasury.newHats.isEmpty ? " \(MenuText.newMark.text(in: language))" : ""
         var nodes: [MenuNode] = [
             .heading(MenuText.found(treasury.total, hats: unlocked.count, of: HatCatalog.all.count, in: language)),
+            .submenu(MenuText.petRecords.text(in: language), petRecordNodes(in: language)),
             .separator,
         ]
         for kind in ItemCatalog.all {
@@ -120,6 +122,55 @@ final class CollectionMenu: MenuCommandHandler {
         return "\(hat.name(in: language)) — \(goal) \(treasury.progress(toward: hat))/\(hat.condition.need)"
     }
 
+    // MARK: - Resting pets
+
+    func restingPet(_ keeperID: String) -> RestingPet? {
+        treasury.restingPet(keeperID)
+    }
+
+    /// 펫 추가 메뉴 맨 위의 쉬는 펫들 (없으면 빈 목록)
+    func recallNodes() -> [MenuNode] {
+        let language = language()
+        let resting = treasury.restingPets
+        guard !resting.isEmpty else { return [] }
+        return [.heading(MenuText.recallTitle.text(in: language))] + fullNotice(in: language)
+            + resting.map { .command(MenuText.restingLabel($0, in: language), .recall(keeperID: $0.keeperID), enabled: roster.hasRoom) }
+    }
+
+    /// 도감 ▸ 펫 기록: 함께 있는 펫과 쉬는 펫
+    private func petRecordNodes(in language: MenuLanguage) -> [MenuNode] {
+        let residents = roster.residents, resting = treasury.restingPets
+        return [.heading(MenuText.petsHere(residents.count, in: language))]
+            + residents.map { .info(label(for: $0)) }
+            + [.separator, .heading(MenuText.petsResting(resting.count, in: language))]
+            + resting.map { pet in
+                .submenu(MenuText.restingLabel(pet, in: language),
+                         [.heading(MenuText.restedOn(pet.since, in: language))] + fullNotice(in: language)
+                         + [.command(MenuText.recall.text(in: language), .recall(keeperID: pet.keeperID), enabled: roster.hasRoom),
+                            .separator,
+                            .command(MenuText.release.text(in: language), .release(keeperID: pet.keeperID))])
+            }
+    }
+
+    /// 자리가 없어 부를 수 없을 때 이유 한 줄
+    private func fullNotice(in language: MenuLanguage) -> [MenuNode] {
+        roster.hasRoom ? [] : [.heading(MenuText.petsFull(PetRoster.maxResidents, in: language))]
+    }
+
+    /// 쉬는 펫을 기록까지 지움. 되돌릴 수 없으므로 레벨과 상관없이 늘 물어봄
+    private func confirmRelease(_ keeperID: String) {
+        let language = language()
+        guard let pet = treasury.restingPet(keeperID),
+              dialogs.confirm(title: MenuText.releaseTitle(pet, in: language),
+                              message: MenuText.releaseMessage.text(in: language),
+                              confirm: MenuText.releaseConfirm.text(in: language),
+                              cancel: MenuText.cancel.text(in: language)),
+              treasury.release(keeperID) else { return }
+        store.save(treasury)
+        onEvent?("🕊️ resting pet (Lv.\(pet.level)) released by user")
+        onChange?()
+    }
+
     // MARK: - Pet menu
 
     /// 펫 메뉴 머리줄: 이름 · 캐릭터 · ❤️ 레벨 (진행)
@@ -133,17 +184,6 @@ final class CollectionMenu: MenuCommandHandler {
     /// 펫 메뉴에 넣을 모자·손 소품(Lv.4)·이름 짓기(Lv.6) 항목
     func menuNodes(for pet: Pet) -> [MenuNode] {
         [hatMenu(for: pet), holdMenu(for: pet), renameNode(for: pet)].compactMap { $0 }
-    }
-
-    /// 펫을 빼도 되는지. Lv.2 이상이면 확인 창 (친밀도·모자·이름이 사라짐)
-    func confirmRemoval(of pet: Pet) -> Bool {
-        let level = treasury.level(of: pet.keeperID)
-        guard pet.role == .resident, level >= 2 else { return true }
-        let language = language()
-        return dialogs.confirm(title: MenuText.removeTitle(level: level, in: language),
-                               message: MenuText.removeMessage.text(in: language),
-                               confirm: MenuText.removeConfirm.text(in: language),
-                               cancel: MenuText.cancel.text(in: language))
     }
 
     /// 펫 하나의 모자 고르기 메뉴. 기본 펫만
@@ -187,6 +227,8 @@ final class CollectionMenu: MenuCommandHandler {
             rename(keeperID)
         case .resetCollection:
             confirmReset()
+        case .release(let keeperID):
+            confirmRelease(keeperID)
         case .collectionOpened:
             // 도감을 열어 봤으면 새 모자 표시를 지움 (지금 열린 메뉴에는 그대로 보임)
             guard !treasury.newHats.isEmpty else { return true }
@@ -265,13 +307,14 @@ final class CollectionMenu: MenuCommandHandler {
         onChange?()
     }
 
-    /// 지금 펫들에게 저장된 모자·레벨·이름·소품을 반영하고, 빠진 펫의 기록은 지움
+    /// 지금 펫들에게 저장된 모자, 레벨, 이름, 소품을 반영하고, 빠진 펫은 쉬는 펫으로 둠
     func syncPets() {
         let residents = roster.residents
         for pet in residents { pet.hat = treasury.hat(of: pet.keeperID) }
         roster.affection.sync(residents)
-        let before = treasury.encoded()
-        treasury.keepPets(residents.compactMap(\.keeperID))
-        if treasury.encoded() != before { store.save(treasury) }
+        let looks = residents.compactMap { pet in pet.keeperID.map { ($0, pet.appearance.name) } }
+        if treasury.settle(residents: Dictionary(looks, uniquingKeysWith: { first, _ in first }), on: Treasury.day(of: Date())) {
+            store.save(treasury)
+        }
     }
 }

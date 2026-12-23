@@ -13,7 +13,8 @@ struct CollectResult: Equatable {
 /// This object is responsible for the user's collection: how many of each item the pets have found, the day each kind
 /// was first found, which hats those counts have unlocked (and which are still new), and each pet's record: the hat it
 /// wears, its affection (❤️ under daily caps, and the level that gives), its name and the item it holds.
-/// It never shrinks except on an explicit reset or when a pet is removed, and it reads and writes its saved form.
+/// Pets away from the desktop keep their record as resting pets. It never shrinks except on an explicit reset
+/// (items and hats) or when a resting pet is let go for good, and it reads and writes its saved form.
 final class Treasury {
     /// 저장 형식 버전 (다르면 깨진 것으로 봄). 모자·펫 기록은 1단계 저장에 없어도 읽음
     static let version = 1
@@ -47,8 +48,17 @@ final class Treasury {
         var held: String?
         var name: String?
         var today: DayTally?
+        /// 마지막으로 입은 캐릭터
+        var look: String?
+        /// 쉬러 간 날 (화면에 있으면 nil)
+        var restedOn: String?
 
         init() {}
+
+        /// 쉬러 보낼 때 남길 것이 있는지. 들어오며 인사한 ❤️ 1뿐이면 막 넣었다 뺀 펫
+        var isWorthKeeping: Bool {
+            hearts > HeartSource.greet.amount || hat != nil || held != nil || name != nil
+        }
 
         /// 이전 단계 저장(모자만 있음)도 읽도록 없는 키는 기본값
         init(from decoder: Decoder) throws {
@@ -58,6 +68,8 @@ final class Treasury {
             held = try box.decodeIfPresent(String.self, forKey: .held)
             name = try box.decodeIfPresent(String.self, forKey: .name)
             today = try box.decodeIfPresent(DayTally.self, forKey: .today)
+            look = try box.decodeIfPresent(String.self, forKey: .look)
+            restedOn = try box.decodeIfPresent(String.self, forKey: .restedOn)
         }
     }
 
@@ -223,19 +235,58 @@ final class Treasury {
         newHats.removeAll()
     }
 
-    /// 지금 있는 펫의 기록만 남김 (뺀 펫의 모자·친밀도 기록은 지움)
-    func keepPets(_ keeperIDs: [String]) {
-        let alive = Set(keeperIDs)
-        logs = logs.filter { alive.contains($0.key) }
+    // MARK: - Resting pets
+
+    /// 화면에 없는 펫들
+    var restingPets: [RestingPet] {
+        logs.compactMap { id, log in
+            log.restedOn.map { RestingPet(keeperID: id, look: log.look, name: log.name, hearts: log.hearts, since: $0) }
+        }.sorted(by: RestingPet.listOrder)
     }
 
-    /// 도감·모자·펫 기록을 모두 지움 (사용자가 확인한 경우만)
+    func restingPet(_ keeperID: String) -> RestingPet? {
+        restingPets.first { $0.keeperID == keeperID }
+    }
+
+    /// 화면의 펫(고유 ID → 캐릭터)에 기록을 맞춤: 있는 펫은 캐릭터를 적고, 나머지는 그날부터 쉬는 펫으로 둠.
+    /// 화면에 있는 쪽이 늘 우선. 바뀐 것이 있으면 true
+    @discardableResult
+    func settle(residents: [String: String], on day: String) -> Bool {
+        let before = logs
+        for (id, look) in residents {
+            var log = logs[id] ?? PetLog()
+            log.look = look
+            log.restedOn = nil
+            logs[id] = log
+        }
+        for (id, log) in logs where residents[id] == nil {
+            guard log.isWorthKeeping else {
+                logs[id] = nil
+                continue
+            }
+            if log.restedOn == nil { logs[id]?.restedOn = day }
+        }
+        return logs != before
+    }
+
+    /// 쉬는 펫을 완전히 보냄 (사용자가 확인한 경우만). 화면에 있는 펫에는 듣지 않음
+    @discardableResult
+    func release(_ keeperID: String) -> Bool {
+        guard logs[keeperID]?.restedOn != nil else { return false }
+        logs[keeperID] = nil
+        return true
+    }
+
+    /// 물건과 모자를 모두 지움 (사용자가 확인한 경우만). 펫의 ❤️와 이름은 남기고 모자와 손 소품은 비움
     func reset() {
         counts = [:]
         firstFound = [:]
         hats = []
         newHats = []
-        logs = [:]
+        for id in logs.keys {
+            logs[id]?.hat = nil
+            logs[id]?.held = nil
+        }
     }
 
     /// 지금 개수로 조건을 채운 새 모자를 얻음

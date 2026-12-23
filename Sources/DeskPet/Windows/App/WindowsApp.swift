@@ -166,9 +166,7 @@ final class WindowsApp {
             self.collection.syncPets()
             self.trayRunner.stand(as: self.roster.residents.first?.appearance)
         }
-        lineup.petMenuItems = { [weak self] pet in self?.collection.menuNodes(for: pet) ?? [] }
-        lineup.petLabel = { [weak self] pet in self?.collection.label(for: pet) ?? pet.id }
-        lineup.confirmRemoval = { [weak self] pet in self?.collection.confirmRemoval(of: pet) ?? true }
+        lineup.keepRecords(in: collection)
         updates = UpdateCenter(feed: GitHubReleaseFeed(), dialogs: WindowsMenuDialogs(host: window),
                                language: { [unowned self] in self.settings.menuLanguage },
                                openPage: { url in _ = ShellExecuteW(nil, "open".wide, url.absoluteString.wide, nil, nil, SW_SHOWNORMAL) })

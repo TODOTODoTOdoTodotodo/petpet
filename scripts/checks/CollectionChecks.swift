@@ -425,8 +425,8 @@ enum CollectionChecks {
                      && upgraded.newHats.count == 2, "1단계 저장을 읽으면 그동안 모은 수로 모자를 얻음")
         restored.wear(nil, on: "pet-b")
         check.expect(restored.hat(of: "pet-b") == nil, "모자 벗기")
-        restored.keepPets(["pet-b"])
-        check.expect(restored.hat(of: "pet-a") == nil, "뺀 펫의 모자 기록은 지움")
+        restored.settle(residents: ["pet-b": "Nabi"], on: "d")
+        check.expect(restored.hat(of: "pet-a")?.id == "leaf_cap", "뺀 펫의 모자 기록은 남음")
         restored.reset()
         check.expect(restored.hats.isEmpty && restored.wearing.isEmpty, "초기화하면 모자도 지움")
     }

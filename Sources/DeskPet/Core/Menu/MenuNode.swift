@@ -38,8 +38,13 @@ enum MenuCommand: Equatable {
     case restyleAll(skin: String)
     case addPet(skin: String)
     case addVariety
-    case removePet(petID: String)
-    case removeLast
+    /// 화면에서 빼고 기록은 남김
+    case restPet(petID: String)
+    case restLast
+    /// 쉬는 펫을 다시 부름
+    case recall(keeperID: String)
+    /// 쉬는 펫을 기록까지 지움
+    case release(keeperID: String)
     // 도감
     case chooseHat(keeperID: String, hatID: String?)
     case chooseHeld(keeperID: String, itemID: String?)
